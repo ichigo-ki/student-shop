@@ -241,23 +241,24 @@ class CartAndBusinessRuleTests(TestCase):
 
 
 class OOPAndStockTests(TestCase):
+
   def setUp(self):
     self.category = Category.objects.create(name='Snacks', slug='snacks')
     self.item = Product.objects.create(
-      category=self.category,
-           title='Campus Snack Pack',
-           price=Decimal('200.00'),
-           stock=5,
+        category=self.category,
+        title='Campus Snack Pack',
+        price=Decimal('200.00'),
+        stock=5,
     )
     self.out_of_stock_item = Product.objects.create(
-           category=self.category,
-           title='Sold Out Soda',
-           price=Decimal('90.00'),
-           stock=0,
+        category=self.category,
+        title='Sold Out Soda',
+        price=Decimal('90.00'),
+        stock=0,
     )
     self.student = User.objects.create_user(
-           username='oop_student',
-           password='StrongPassword123!',
+        username='oop_student',
+        password='StrongPassword123!',
     )
     self.client.login(username='oop_student', password='StrongPassword123!')
 
@@ -313,6 +314,40 @@ class OOPAndStockTests(TestCase):
     self.assertEqual(response.status_code, 200)
     self.assertContains(response, 'Max stock (5)')
     self.assertContains(response, 'disabled>+')
+
+  def test_registration_rejects_invalid_username_characters(self):
+    self.client.logout()
+    response = self.client.post(
+        reverse('shop:register'),
+        {
+            'username': 'student@uca',
+            'email': 'new@uca.edu',
+            'password1': 'StrongPass123!',
+            'password2': 'StrongPass123!',
+        },
+    )
+    self.assertEqual(response.status_code, 200)
+    self.assertContains(
+        response,
+        'Username can only contain letters, digits, and underscores (_).',
+    )
+
+  def test_registration_rejects_taken_username_with_custom_message(self):
+    self.client.logout()
+    response = self.client.post(
+        reverse('shop:register'),
+        {
+            'username': self.student.username,
+            'email': 'another@uca.edu',
+            'password1': 'StrongPass123!',
+            'password2': 'StrongPass123!',
+        },
+    )
+    self.assertEqual(response.status_code, 200)
+    self.assertContains(
+        response,
+        'This username is already taken, so enter another one.',
+    )
 
 class OrderHistoryTests(TestCase):
 

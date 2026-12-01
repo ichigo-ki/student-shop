@@ -4,7 +4,8 @@ from . import auth_views, views
 app_name = 'shop'
 
 urlpatterns = [
-    path('', views.home, name='home'),
+    path('', views.welcome, name='home'),
+    path('shop/', views.home, name='product_list'),
     path(
         'category/<slug:category_slug>/',
         views.home,

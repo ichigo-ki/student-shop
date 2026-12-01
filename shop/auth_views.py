@@ -23,14 +23,14 @@ def owner_required(view_func):
 
 def register_view(request):
   if request.user.is_authenticated:
-    return redirect('shop:home')
+    return redirect('shop:product_list')
 
   if request.method == 'POST':
     form = StudentRegistrationForm(request.POST)
     if form.is_valid():
       user = form.save()
       login(request, user)
-      return redirect('shop:home')
+      return redirect('shop:product_list')
   else:
     form = StudentRegistrationForm()
 
@@ -40,6 +40,7 @@ def register_view(request):
 class StudentLoginView(LoginView):
   template_name = 'shop/login.html'
   redirect_authenticated_user = True
+  next_page = 'shop:product_list'
 
 
 class StudentLogoutView(LogoutView):

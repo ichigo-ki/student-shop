@@ -21,7 +21,7 @@
 
     <!-- Category Filter Pills -->
     <div class="d-flex flex-wrap gap-2">
-        <a href="{% url 'shop:home' %}"
+        <a href="{% url 'shop:product_list' %}"
             class="btn btn-sm {% if not category %}btn-dark{% else %}btn-outline-dark{% endif %}">
             All
         </a>
@@ -54,7 +54,7 @@
             <option value="price_desc" {% if sort_by == 'price_desc' %}selected{% endif %}>Price: High to Low</option>
         </select>
         {% if query or in_stock_only or sort_by != 'newest' %}
-        <a href="{% if category %}{% url 'shop:product_list_by_category' category.slug %}{% else %}{% url 'shop:home' %}{% endif %}"
+        <a href="{% if category %}{% url 'shop:product_list_by_category' category.slug %}{% else %}{% url 'shop:product_list' %}{% endif %}"
             class="btn btn-outline-secondary btn-sm text-nowrap">Reset</a>
         {% endif %}
     </div>
@@ -109,7 +109,7 @@
 <div class="text-center py-5 bg-white rounded shadow-sm">
     <h4 class="text-muted">No snacks or drinks found</h4>
     <p class="text-muted small mb-3">Try clearing your search, toggling off "In stock only", or switching categories.</p>
-    <a href="{% url 'shop:home' %}" class="btn btn-primary btn-sm">View All Products</a>
+    <a href="{% url 'shop:product_list' %}" class="btn btn-primary btn-sm">View All Products</a>
 </div>
 {% endif %}
 {% endblock %}

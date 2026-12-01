@@ -1,0 +1,41 @@
+{% extends 'shop/base.html' %}
+
+{% block title %}Welcome - Student Shop{% endblock %}
+
+{% block navbar %}{% endblock %}
+
+{% block content %}
+<div class="position-relative overflow-hidden rounded-4 shadow-sm my-3"
+     style="min-height: 80vh; background: url('https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=1600&q=80') center/cover no-repeat;">
+    <div class="position-absolute top-0 start-0 w-100 h-100"
+         style="background: linear-gradient(135deg, rgba(15, 23, 42, 0.78), rgba(15, 23, 42, 0.52));"></div>
+
+    <div class="position-relative d-flex align-items-center justify-content-center text-center text-white px-4 py-5"
+         style="min-height: 80vh;">
+        <div class="col-lg-7">
+            <span class="badge rounded-pill text-bg-light text-dark px-3 py-2 mb-3 fw-semibold">
+                Campus Snacks &amp; Drinks
+            </span>
+            <h1 class="display-4 fw-bold mb-3">Welcome to Student Shop</h1>
+            <p class="lead text-white-50 mb-4">
+                Grab quick snacks, cold drinks, and campus essentials with instant stock updates and bulk order discounts.
+                Would you like to create an account or log in to get started?
+            </p>
+
+            <div class="d-flex flex-column flex-sm-row gap-3 justify-content-center">
+                <a href="{% url 'shop:register' %}" class="btn btn-primary btn-lg px-4 fw-semibold">
+                    Register
+                </a>
+                <a href="{% url 'shop:login' %}" class="btn btn-outline-light btn-lg px-4 fw-semibold">
+                    Login
+                </a>
+                {% if user.is_authenticated %}
+                    <a href="{% url 'shop:product_list' %}" class="btn btn-success btn-lg px-4 fw-semibold">
+                        Enter Shop
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

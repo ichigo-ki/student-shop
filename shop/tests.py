@@ -67,9 +67,31 @@ class CatalogAndSearchTests(TestCase):
         title='Flash Up Energy',
         price=Decimal('95.00'),
     )
+    self.student = User.objects.create_user(
+        username='catalog_student',
+        password='StrongPassword123!',
+    )
+    self.client.login(
+        username='catalog_student', password='StrongPassword123!'
+    )
 
-  def test_home_view_lists_all_products(self):
+  def test_welcome_page_renders_auth_options_without_shop_navbar(self):
+    self.client.logout()
     response = self.client.get(reverse('shop:home'))
+    self.assertEqual(response.status_code, 200)
+    self.assertContains(response, 'Welcome to Student Shop')
+    self.assertContains(response, reverse('shop:register'))
+    self.assertContains(response, reverse('shop:login'))
+    self.assertNotContains(response, 'Search snacks &amp; drinks...')
+
+  def test_guest_cannot_access_shop_without_logging_in(self):
+    self.client.logout()
+    response = self.client.get(reverse('shop:product_list'))
+    self.assertEqual(response.status_code, 302)
+    self.assertIn(reverse('shop:login'), response.url)
+
+  def test_product_list_view_lists_all_products(self):
+    response = self.client.get(reverse('shop:product_list'))
     self.assertEqual(response.status_code, 200)
     self.assertContains(response, 'Buldak Hot Chicken Ramen')
     self.assertContains(response, 'Flash Up Energy')
@@ -83,17 +105,21 @@ class CatalogAndSearchTests(TestCase):
     self.assertNotContains(response, 'Buldak Hot Chicken Ramen')
 
   def test_search_query_filtering(self):
-    response = self.client.get(reverse('shop:home'), {'q': 'Buldak'})
+    response = self.client.get(reverse('shop:product_list'), {'q': 'Buldak'})
     self.assertEqual(response.status_code, 200)
     self.assertContains(response, 'Buldak Hot Chicken Ramen')
     self.assertNotContains(response, 'Flash Up Energy')
 
   def test_price_sorting(self):
-    asc_response = self.client.get(reverse('shop:home'), {'sort': 'price_asc'})
+    asc_response = self.client.get(
+        reverse('shop:product_list'), {'sort': 'price_asc'}
+    )
     asc_products = list(asc_response.context['products'])
     self.assertEqual(asc_products, [self.energy, self.buldak])  # 95 then 180
 
-    desc_response = self.client.get(reverse('shop:home'), {'sort': 'price_desc'})
+    desc_response = self.client.get(
+        reverse('shop:product_list'), {'sort': 'price_desc'}
+    )
     desc_products = list(desc_response.context['products'])
     self.assertEqual(desc_products, [self.buldak, self.energy])  # 180 then 95
 
@@ -104,7 +130,7 @@ class CatalogAndSearchTests(TestCase):
         price=Decimal('70.00'),
         stock=0,
     )
-    response = self.client.get(reverse('shop:home'), {'in_stock': '1'})
+    response = self.client.get(reverse('shop:product_list'), {'in_stock': '1'})
     self.assertContains(response, 'Flash Up Energy')
     self.assertNotContains(response, sold_out.title)
 
@@ -143,7 +169,7 @@ class AuthAndAccessControlTests(TestCase):
             'password2': 'CampusPass2026!',
         },
     )
-    self.assertRedirects(response, reverse('shop:home'))
+    self.assertRedirects(response, reverse('shop:product_list'))
     created_user = User.objects.get(username='new_student')
     self.assertFalse(created_user.is_staff)
     self.assertTrue(created_user.is_authenticated)

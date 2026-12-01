@@ -5,7 +5,7 @@
 {% block content %}
 <nav aria-label="breadcrumb" class="mb-3">
     <ol class="breadcrumb">
-        <li class="breadcrumb-item"><a href="{% url 'shop:home' %}">All Snacks &amp; Drinks</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'shop:product_list' %}">All Snacks &amp; Drinks</a></li>
         {% if product.category %}
             <li class="breadcrumb-item">
                 <a href="{% url 'shop:product_list_by_category' product.category.slug %}">{{ product.category.name }}</a>
@@ -50,7 +50,7 @@
 
             <div class="d-grid gap-2 mt-auto">
                 <a href="{% url 'shop:add_to_cart' product.pk %}" class="btn btn-primary btn-lg">Add to Cart</a>
-                <a href="{% url 'shop:home' %}" class="btn btn-outline-secondary">Back to Catalog</a>
+                <a href="{% url 'shop:product_list' %}" class="btn btn-outline-secondary">Back to Catalog</a>
             </div>
         </div>
     </div>

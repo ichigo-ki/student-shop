@@ -14,6 +14,10 @@ from .services import (
 )
 
 
+def welcome(request):
+  return render(request, 'shop/welcome.html')
+
+@login_required
 def home(request, category_slug=None):
   category = None
   categories = Category.objects.all()
@@ -46,6 +50,7 @@ def home(request, category_slug=None):
   return render(request, 'shop/product_list.html', context)
 
 
+@login_required
 def product_detail(request, pk):
   product = get_object_or_404(Product, pk=pk)
   return render(request, 'shop/product_detail.html', {'product': product})

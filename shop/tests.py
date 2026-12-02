@@ -179,7 +179,6 @@ class AuthAndAccessControlTests(TestCase):
         reverse('shop:register'),
         {
             'username': 'new_student',
-            'email': 'new@ucentralasia.org',
             'first_name': 'Aibek',
             'last_name': 'Kadyrov',
             'password1': 'CampusPass2026!',
@@ -364,7 +363,6 @@ class OOPAndStockTests(TestCase):
         reverse('shop:register'),
         {
             'username': 'student@uca',
-            'email': 'new@uca.edu',
             'password1': 'StrongPass123!',
             'password2': 'StrongPass123!',
         },
@@ -381,7 +379,6 @@ class OOPAndStockTests(TestCase):
         reverse('shop:register'),
         {
             'username': self.student.username,
-            'email': 'another@uca.edu',
             'password1': 'StrongPass123!',
             'password2': 'StrongPass123!',
         },
@@ -391,6 +388,7 @@ class OOPAndStockTests(TestCase):
         response,
         'This username is already taken, so enter another one.',
     )
+
 
 class OrderHistoryTests(TestCase):
 

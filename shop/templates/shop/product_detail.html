@@ -28,11 +28,19 @@
 
         <!-- Product Info Column -->
         <div class="col-md-6 p-4 p-lg-5 d-flex flex-column">
-            {% if product.category %}
-                <a href="{% url 'shop:product_list_by_category' product.category.slug %}" class="badge bg-light text-dark border text-decoration-none align-self-start mb-2">
-                    {{ product.category.name }}
-                </a>
-            {% endif %}
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                {% if product.category %}
+                    <a href="{% url 'shop:product_list_by_category' product.category.slug %}" class="badge bg-light text-dark border text-decoration-none">
+                        {{ product.category.name }}
+                    </a>
+                {% endif %}
+
+                {% if product.stock > 0 %}
+                    <span class="badge bg-success-subtle text-success">In stock: {{ product.stock }}</span>
+                {% else %}
+                    <span class="badge bg-danger-subtle text-danger">Out of stock</span>
+                {% endif %}
+            </div>
 
             <h1 class="h2 fw-bold mb-2">{{ product.title }}</h1>
             <p class="text-success fs-3 fw-bold mb-3">{{ product.price }} KGS</p>
@@ -49,7 +57,11 @@
             </p>
 
             <div class="d-grid gap-2 mt-auto">
-                <a href="{% url 'shop:add_to_cart' product.pk %}" class="btn btn-primary btn-lg">Add to Cart</a>
+                {% if product.stock > 0 %}
+                    <a href="{% url 'shop:add_to_cart' product.pk %}" class="btn btn-primary btn-lg">Add to Cart</a>
+                {% else %}
+                    <button type="button" class="btn btn-secondary btn-lg" disabled>Sold Out</button>
+                {% endif %}
                 <a href="{% url 'shop:product_list' %}" class="btn btn-outline-secondary">Back to Catalog</a>
             </div>
         </div>

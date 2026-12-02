@@ -134,6 +134,23 @@ class CatalogAndSearchTests(TestCase):
     self.assertContains(response, 'Flash Up Energy')
     self.assertNotContains(response, sold_out.title)
 
+  def test_product_detail_disables_add_to_cart_when_out_of_stock(self):
+    sold_out = Product.objects.create(
+        category=self.drinks,
+        title='Sold Out Cola',
+        price=Decimal('95.00'),
+        stock=0,
+    )
+    response = self.client.get(
+        reverse('shop:product_detail', args=[sold_out.pk])
+    )
+    self.assertEqual(response.status_code, 200)
+    self.assertContains(response, 'Out of stock')
+    self.assertContains(response, 'Sold Out</button>')
+    self.assertNotContains(
+        response, reverse('shop:add_to_cart', args=[sold_out.pk])
+    )
+
 
 class AuthAndAccessControlTests(TestCase):
 

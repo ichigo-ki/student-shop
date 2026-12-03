@@ -1,0 +1,72 @@
+{% extends 'shop/base.html' %}
+
+{% block title %}Account Settings - Student Shop{% endblock %}
+
+{% block content %}
+<div class="d-flex align-items-center justify-content-center" style="min-height: 78vh;">
+    <div class="w-100" style="max-width: 540px;">
+        <div class="d-flex align-items-center justify-content-between mb-4">
+            <h2 class="fw-bold mb-0">Account Settings</h2>
+            <a href="{% url 'shop:product_list' %}" class="btn btn-outline-secondary btn-sm">Back to Shop</a>
+        </div>
+
+        <!-- Change Username -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-body p-4">
+                <h5 class="card-title fw-bold mb-3">Change Username</h5>
+                <form method="post" novalidate>
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="update_username">
+                    <div class="mb-3">
+                        <label for="id_username" class="form-label">Username</label>
+                        <input
+                            type="text"
+                            id="id_username"
+                            name="username"
+                            value="{{ username_value }}"
+                            class="form-control"
+                            maxlength="150"
+                            required
+                        >
+                        <div class="form-text text-muted">
+                            Letters, digits, and underscores only.
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary fw-semibold">Save Username</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Change Password -->
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                <h5 class="card-title fw-bold mb-3">Change Password</h5>
+                <form method="post" novalidate>
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="change_password">
+
+                    {% if password_form.non_field_errors %}
+                        <div class="alert alert-danger py-2 small">
+                            {% for error in password_form.non_field_errors %}
+                                <div>{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+
+                    {% for field in password_form %}
+                        <div class="mb-3">
+                            <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
+                            {{ field }}
+                            {% for error in field.errors %}
+                                <div class="text-danger small mt-1">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                    {% endfor %}
+
+                    <button type="submit" class="btn btn-warning fw-semibold mt-1">Update Password</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

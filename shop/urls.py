@@ -4,6 +4,7 @@ from . import auth_views, views
 app_name = 'shop'
 
 urlpatterns = [
+    # Storefront & shopping routes
     path('', views.welcome, name='home'),
     path('shop/', views.home, name='product_list'),
     path(
@@ -15,12 +16,18 @@ urlpatterns = [
     path('cart/', views.cart_detail, name='cart_detail'),
     path('cart/add/<int:pk>/', views.add_to_cart, name='add_to_cart'),
     path(
+        'cart/update/<int:item_id>/',
+        views.update_cart_quantity,
+        name='update_cart_quantity',
+    ),
+    path(
         'cart/remove/<int:item_id>/',
         views.remove_from_cart,
         name='remove_from_cart',
     ),
     path('checkout/', views.checkout, name='checkout'),
     path('orders/', views.order_history, name='order_history'),
+    path('account/', views.account_settings, name='account_settings'),
     # Auth & shop-owner management routes
     path('register/', auth_views.register_view, name='register'),
     path('login/', auth_views.StudentLoginView.as_view(), name='login'),
@@ -40,11 +47,6 @@ urlpatterns = [
         'manage/delete/<int:pk>/',
         auth_views.delete_product,
         name='delete_product',
-    ),
-    path(
-        'cart/update/<int:item_id>/',
-        views.update_cart_quantity,
-        name='update_cart_quantity',
     ),
     path(
         'manage/orders/<int:order_id>/confirm/',

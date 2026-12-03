@@ -127,7 +127,15 @@
             color: var(--text-main);
             border-color: var(--border-color);
         }
-        
+
+        .badge.bg-warning,
+        span.bg-warning,
+        .bg-warning.text-white,
+        [data-theme="dark"] .badge.bg-warning,
+        [data-theme="dark"] span.bg-warning {
+            color: #000000 !important;
+        }
+
         [data-theme="dark"] .btn-outline-secondary,
         [data-theme="dark"] .btn-outline-dark {
             color: #e9ecef !important;
@@ -178,6 +186,7 @@
 
                     {% if user.is_authenticated %}
                         <a class="btn btn-outline-secondary btn-sm text-light" href="{% url 'shop:order_history' %}">My Orders</a>
+                        <a class="btn btn-outline-light btn-sm" href="{% url 'shop:account_settings' %}">Account</a>
                         <span class="navbar-text text-light small mx-1">{{ user.username }}</span>
                         <form method="post" action="{% url 'shop:logout' %}" class="d-inline m-0">
                             {% csrf_token %}

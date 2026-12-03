@@ -1,12 +1,52 @@
 from abc import ABC, abstractmethod
 from decimal import Decimal, ROUND_HALF_UP
+import re
+
+from django.contrib.auth.models import User
 from django.db import transaction
 from django.db.models import Q
+
 from .models import Order, OrderItem, Product
 
 
 class ShopRuleError(Exception):
   """Custom domain exception raised when a shop business rule is violated."""
+
+
+import re
+from django.contrib.auth.models import User
+
+
+class AccountService:
+    """Handles profile and credential updates for students and staff."""
+
+    USERNAME_PATTERN = re.compile(r'^[A-Za-z0-9_]+$')
+
+    def __init__(self, user):
+        self.user = user
+
+    def update_username(self, new_username: str) -> str:
+        cleaned = (new_username or '').strip()
+        if not cleaned:
+            raise ShopRuleError('Username cannot be empty.')
+
+        if cleaned == self.user.username:
+            raise ShopRuleError('That is already your current username.')
+
+        if len(cleaned) > 150:
+            raise ShopRuleError('Username must be 150 characters or fewer.')
+
+        if not self.USERNAME_PATTERN.fullmatch(cleaned):
+            raise ShopRuleError(
+                'Username may only contain letters, numbers, and underscores.'
+            )
+
+        if User.objects.filter(username__iexact=cleaned).exclude(pk=self.user.pk).exists():
+            raise ShopRuleError('That username is already taken.')
+
+        self.user.username = cleaned
+        self.user.save(update_fields=['username'])
+        return cleaned
 
 
 # =========================================================

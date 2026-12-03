@@ -20,6 +20,8 @@
                     </div>
                     {% if order.status == 'completed' or order.is_completed %}
                         <span class="badge bg-success">Completed ({{ order.get_cart_items_count }} item{{ order.get_cart_items_count|pluralize }})</span>
+                    {% elif order.status == 'cancelled' %}
+                        <span class="badge bg-danger">Cancelled ({{ order.get_cart_items_count }} item{{ order.get_cart_items_count|pluralize }})</span>
                     {% else %}
                         <span class="badge bg-warning text-dark">Pending Confirmation ({{ order.get_cart_items_count }} item{{ order.get_cart_items_count|pluralize }})</span>
                     {% endif %}

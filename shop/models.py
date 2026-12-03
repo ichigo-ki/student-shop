@@ -36,11 +36,13 @@ class Order(models.Model):
   STATUS_CART = 'cart'
   STATUS_PENDING_PAYMENT = 'pending_payment'
   STATUS_COMPLETED = 'completed'
+  STATUS_CANCELLED = 'cancelled'
 
   STATUS_CHOICES = [
       (STATUS_CART, 'In Cart'),
       (STATUS_PENDING_PAYMENT, 'Pending Confirmation'),
       (STATUS_COMPLETED, 'Completed'),
+      (STATUS_CANCELLED, 'Cancelled'),
   ]
 
   buyer = models.ForeignKey(

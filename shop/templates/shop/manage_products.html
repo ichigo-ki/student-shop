@@ -47,11 +47,14 @@
                                     </div>
                                 {% endfor %}
                             </td>
-                            <td class="text-end fw-bold text-success text-nowrap">{{ order.get_cart_total }} KGS</td>
-                            <td class="text-end">
+                            <td class="text-end text-nowrap">
                                 <form method="post" action="{% url 'shop:confirm_order' order.id %}" class="d-inline m-0">
                                     {% csrf_token %}
                                     <button type="submit" class="btn btn-success btn-sm">Confirm Payment</button>
+                                </form>
+                                <form method="post" action="{% url 'shop:cancel_order' order.id %}" class="d-inline m-0" onsubmit="return confirm('Cancel pending Order #{{ order.id }}?');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">Cancel</button>
                                 </form>
                             </td>
                         </tr>

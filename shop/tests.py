@@ -466,6 +466,29 @@ class OOPAndStockTests(TestCase):
     )
 
 
+  def test_shopkeeper_can_cancel_pending_order_without_deducting_stock(self):
+    for _ in range(2):  # 2 x 200 = 400 KGS; stock is 5
+      self.client.post(reverse('shop:add_to_cart', args=[self.item.pk]))
+
+    order = Order.objects.get(
+        buyer=self.student, status=Order.STATUS_CART, is_completed=False
+    )
+    self.client.post(reverse('shop:checkout'))
+
+    self.client.logout()
+    self.client.login(username='oop_owner', password='OwnerPassword123!')
+    cancel_response = self.client.post(
+        reverse('shop:cancel_order', args=[order.id])
+    )
+    self.assertRedirects(cancel_response, reverse('shop:manage_products'))
+
+    order.refresh_from_db()
+    self.item.refresh_from_db()
+    self.assertEqual(order.status, Order.STATUS_CANCELLED)
+    self.assertFalse(order.is_completed)
+    self.assertEqual(self.item.stock, 5)
+
+
 class OrderHistoryTests(TestCase):
 
   def setUp(self):

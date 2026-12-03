@@ -100,6 +100,18 @@ def confirm_order(request, order_id):
 
 @owner_required
 @require_POST
+def cancel_order(request, order_id):
+  """Declines/cancels a pending order without deducting stock."""
+  try:
+    order = CheckoutService.cancel_order(order_id)
+    messages.info(request, f'Cancelled Order #{order.id}.')
+  except ShopRuleError as exc:
+    messages.error(request, str(exc))
+  return redirect('shop:manage_products')
+
+
+@owner_required
+@require_POST
 def update_payment_info(request):
   """Updates the shopkeeper's QR image, card/account details, and payment instructions."""
   payment_info = PaymentInfo.get_solo()

@@ -52,6 +52,11 @@ urlpatterns = [
         name='confirm_order',
     ),
     path(
+        'manage/orders/<int:order_id>/cancel/',
+        auth_views.cancel_order,
+        name='cancel_order',
+    ),
+    path(
         'manage/payment-info/',
         auth_views.update_payment_info,
         name='update_payment_info',

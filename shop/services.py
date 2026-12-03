@@ -182,7 +182,7 @@ class CartService(BaseShopService):
 
 
 class CheckoutService(BaseShopService):
-  """Handles submitting pending orders and atomically confirming payment & stock."""
+  """Handles submitting pending orders and atomically confirming or cancelling them."""
 
   @transaction.atomic
   def submit_order(self) -> Order:
@@ -268,15 +268,47 @@ class CheckoutService(BaseShopService):
     order.save(update_fields=['status', 'is_completed'])
     return order
 
+  @staticmethod
+  @transaction.atomic
+  def cancel_order(order_id: int) -> Order:
+    """Declines/cancels a pending order without modifying product stock."""
+    order = (
+        Order.objects.select_for_update()
+        .filter(pk=order_id)
+        .first()
+    )
+    if not order:
+      raise ShopRuleError('Order not found.')
+
+    if order.status == Order.STATUS_COMPLETED or order.is_completed:
+      raise ShopRuleError(
+          f'Order #{order.id} is already completed and cannot be cancelled.'
+      )
+
+    if order.status == Order.STATUS_CANCELLED:
+      raise ShopRuleError(f'Order #{order.id} is already cancelled.')
+
+    if order.status != Order.STATUS_PENDING_PAYMENT:
+      raise ShopRuleError('Only pending orders can be cancelled.')
+
+    order.status = Order.STATUS_CANCELLED
+    order.is_completed = False
+    order.save(update_fields=['status', 'is_completed'])
+    return order
+
 
 class OrderHistoryService(BaseShopService):
-  """Retrieves submitted (pending or completed) orders for the authenticated buyer."""
+  """Retrieves submitted (pending, completed, or cancelled) orders for the authenticated buyer."""
 
   def get_completed_orders(self):
     return (
         Order.objects.filter(
             buyer=self._user,
-            status__in=[Order.STATUS_PENDING_PAYMENT, Order.STATUS_COMPLETED],
+            status__in=[
+                Order.STATUS_PENDING_PAYMENT,
+                Order.STATUS_COMPLETED,
+                Order.STATUS_CANCELLED,
+            ],
         )
         .prefetch_related('orderitem_set__product')
         .order_by('-created_at', '-id')

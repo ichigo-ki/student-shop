@@ -1,9 +1,11 @@
 from functools import wraps
+from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView, LogoutView
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
 from .forms import ProductManageForm, StudentRegistrationForm
 from .models import Product
 
@@ -54,7 +56,8 @@ def manage_products(request):
   if request.method == 'POST':
     form = ProductManageForm(request.POST, request.FILES)
     if form.is_valid():
-      form.save()
+      product = form.save()
+      messages.success(request, f'Added "{product.title}" to inventory.')
       return redirect('shop:manage_products')
   else:
     form = ProductManageForm()
@@ -67,8 +70,53 @@ def manage_products(request):
 
 
 @owner_required
+@require_POST
+def update_product_stock(request, pk):
+  """Quick inline stock update for the shop owner."""
+  product = get_object_or_404(Product, pk=pk)
+  raw_stock = request.POST.get('stock', '').strip()
+
+  try:
+    new_stock = int(raw_stock)
+    if new_stock < 0:
+      raise ValueError
+  except ValueError:
+    messages.error(request, 'Stock must be 0 or a positive whole number.')
+    return redirect('shop:manage_products')
+
+  product.stock = new_stock
+  product.save(update_fields=['stock'])
+  messages.success(
+      request, f'Updated "{product.title}" stock to {product.stock}.'
+  )
+  return redirect('shop:manage_products')
+
+
+@owner_required
+def edit_product(request, pk):
+  """Full edit page for updating product details, price, stock, or image."""
+  product = get_object_or_404(Product, pk=pk)
+  if request.method == 'POST':
+    form = ProductManageForm(request.POST, request.FILES, instance=product)
+    if form.is_valid():
+      form.save()
+      messages.success(request, f'Updated "{product.title}".')
+      return redirect('shop:manage_products')
+  else:
+    form = ProductManageForm(instance=product)
+
+  return render(
+      request,
+      'shop/edit_product.html',
+      {'form': form, 'product': product},
+  )
+
+
+@owner_required
 def delete_product(request, pk):
   product = get_object_or_404(Product, pk=pk)
   if request.method == 'POST':
+    title = product.title
     product.delete()
+    messages.info(request, f'Deleted "{title}".')
   return redirect('shop:manage_products')

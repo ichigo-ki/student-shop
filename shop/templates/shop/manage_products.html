@@ -6,7 +6,7 @@
 <div class="d-flex justify-content-between align-items-center mb-4">
     <div>
         <h1 class="h2 fw-bold mb-1">Manage Shop Products</h1>
-        <p class="text-muted small mb-0">Add new campus snacks &amp; drinks or manage current inventory.</p>
+        <p class="text-muted small mb-0">Add new campus snacks &amp; drinks, update stock, or edit existing items.</p>
     </div>
     <a href="{% url 'shop:product_list' %}" class="btn btn-outline-secondary btn-sm">View Storefront</a>
 </div>
@@ -65,7 +65,7 @@
                                 <th scope="col">Category</th>
                                 <th scope="col" class="text-end">Price</th>
                                 <th scope="col" class="text-center">Stock</th>
-                                <th scope="col" class="text-end">Action</th>
+                                <th scope="col" class="text-end">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -80,9 +80,14 @@
                                                     &mdash;
                                                 </div>
                                             {% endif %}
-                                            <a href="{% url 'shop:product_detail' product.pk %}" class="fw-semibold text-decoration-none text-dark">
-                                                {{ product.title }}
-                                            </a>
+                                            <div>
+                                                <a href="{% url 'shop:product_detail' product.pk %}" class="fw-semibold text-decoration-none text-dark d-block">
+                                                    {{ product.title }}
+                                                </a>
+                                                {% if product.stock == 0 %}
+                                                    <span class="badge bg-danger">Out of stock</span>
+                                                {% endif %}
+                                            </div>
                                         </div>
                                     </td>
                                     <td>
@@ -92,15 +97,25 @@
                                             <span class="text-muted small">&mdash;</span>
                                         {% endif %}
                                     </td>
-                                    <td class="text-end fw-semibold text-success">{{ product.price }} KGS</td>
+                                    <td class="text-end fw-semibold text-success text-nowrap">{{ product.price }} KGS</td>
                                     <td class="text-center">
-                                        {% if product.stock == 0 %}
-                                            <span class="badge bg-danger">Out of stock</span>
-                                        {% else %}
-                                            <span class="fw-semibold">{{ product.stock }}</span>
-                                        {% endif %}
+                                        <form method="post" action="{% url 'shop:update_product_stock' product.pk %}" class="d-inline-flex align-items-center justify-content-center gap-1 m-0">
+                                            {% csrf_token %}
+                                            <input
+                                                type="number"
+                                                name="stock"
+                                                value="{{ product.stock }}"
+                                                min="0"
+                                                aria-label="Stock for {{ product.title }}"
+                                                class="form-control form-control-sm text-center"
+                                                style="width: 72px;"
+                                                required
+                                            >
+                                            <button type="submit" class="btn btn-outline-success btn-sm">Save</button>
+                                        </form>
                                     </td>
-                                    <td class="text-end">
+                                    <td class="text-end text-nowrap">
+                                        <a href="{% url 'shop:edit_product' product.pk %}" class="btn btn-outline-primary btn-sm">Edit</a>
                                         <form method="post" action="{% url 'shop:delete_product' product.pk %}" class="d-inline m-0" onsubmit="return confirm('Delete {{ product.title }}?');">
                                             {% csrf_token %}
                                             <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>

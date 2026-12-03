@@ -215,6 +215,50 @@ class AuthAndAccessControlTests(TestCase):
     self.assertEqual(delete_response.status_code, 403)
     self.assertTrue(Product.objects.filter(pk=self.product.pk).exists())
 
+  def test_staff_owner_can_update_product_stock_inline(self):
+    self.product.stock = 0
+    self.product.save()
+
+    self.client.login(username='shop_owner', password='OwnerPassword123!')
+    response = self.client.post(
+        reverse('shop:update_product_stock', args=[self.product.pk]),
+        {'stock': '14'},
+    )
+    self.assertRedirects(response, reverse('shop:manage_products'))
+    self.product.refresh_from_db()
+    self.assertEqual(self.product.stock, 14)
+
+  def test_staff_owner_cannot_set_negative_stock(self):
+    self.product.stock = 5
+    self.product.save()
+
+    self.client.login(username='shop_owner', password='OwnerPassword123!')
+    response = self.client.post(
+        reverse('shop:update_product_stock', args=[self.product.pk]),
+        {'stock': '-3'},
+    )
+    self.assertRedirects(response, reverse('shop:manage_products'))
+    self.product.refresh_from_db()
+    self.assertEqual(self.product.stock, 5)
+
+  def test_staff_owner_can_edit_existing_product(self):
+    self.client.login(username='shop_owner', password='OwnerPassword123!')
+    response = self.client.post(
+        reverse('shop:edit_product', args=[self.product.pk]),
+        {
+            'category': self.category.id,
+            'title': 'Snickers Double Pack',
+            'description': 'Updated description',
+            'price': '130.00',
+            'stock': '20',
+        },
+    )
+    self.assertRedirects(response, reverse('shop:manage_products'))
+    self.product.refresh_from_db()
+    self.assertEqual(self.product.title, 'Snickers Double Pack')
+    self.assertEqual(self.product.price, Decimal('130.00'))
+    self.assertEqual(self.product.stock, 20)
+
   def test_staff_owner_can_access_management_and_create_product(self):
     self.client.login(username='shop_owner', password='OwnerPassword123!')
     get_response = self.client.get(reverse('shop:manage_products'))

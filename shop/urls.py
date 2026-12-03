@@ -27,6 +27,16 @@ urlpatterns = [
     path('logout/', auth_views.StudentLogoutView.as_view(), name='logout'),
     path('manage/', auth_views.manage_products, name='manage_products'),
     path(
+        'manage/stock/<int:pk>/',
+        auth_views.update_product_stock,
+        name='update_product_stock',
+    ),
+    path(
+        'manage/edit/<int:pk>/',
+        auth_views.edit_product,
+        name='edit_product',
+    ),
+    path(
         'manage/delete/<int:pk>/',
         auth_views.delete_product,
         name='delete_product',

@@ -1,9 +1,8 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
-from .models import Category, Order, Product
+from .models import Category, Order, PaymentInfo, Product
 from .services import (
     CartService,
     CheckoutService,
@@ -16,6 +15,7 @@ from .services import (
 
 def welcome(request):
   return render(request, 'shop/welcome.html')
+
 
 @login_required
 def home(request, category_slug=None):
@@ -70,7 +70,11 @@ def add_to_cart(request, pk):
 
 @login_required
 def cart_detail(request):
-  order = Order.objects.filter(buyer=request.user, is_completed=False).first()
+  order = Order.objects.filter(
+      buyer=request.user,
+      status=Order.STATUS_CART,
+      is_completed=False,
+  ).first()
   pricing_strategy = None
   if order:
     pricing_strategy = PricingFactory.get_strategy(order.get_subtotal)
@@ -79,6 +83,7 @@ def cart_detail(request):
       'order': order,
       'pricing_strategy': pricing_strategy,
       'bulk_threshold': PricingFactory.BULK_THRESHOLD,
+      'payment_info': PaymentInfo.get_solo(),
   }
   return render(request, 'shop/cart.html', context)
 
@@ -99,9 +104,14 @@ def checkout(request):
   if request.method == 'POST':
     checkout_service = CheckoutService(request.user)
     try:
-      completed_order = checkout_service.complete_checkout()
+      pending_order = checkout_service.submit_order()
       return render(
-          request, 'shop/checkout_success.html', {'order': completed_order}
+          request,
+          'shop/checkout_success.html',
+          {
+              'order': pending_order,
+              'payment_info': PaymentInfo.get_solo(),
+          },
       )
     except ShopRuleError as exc:
       messages.error(request, str(exc))
@@ -117,7 +127,7 @@ def update_cart_quantity(request, item_id):
   )
 
   if delta == 0:
-    return redirect('shop:view_cart')
+    return redirect('shop:cart_detail')
 
   service = CartService(request.user)
   try:

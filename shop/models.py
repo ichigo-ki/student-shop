@@ -33,14 +33,27 @@ class Product(models.Model):
 
 
 class Order(models.Model):
+  STATUS_CART = 'cart'
+  STATUS_PENDING_PAYMENT = 'pending_payment'
+  STATUS_COMPLETED = 'completed'
+
+  STATUS_CHOICES = [
+      (STATUS_CART, 'In Cart'),
+      (STATUS_PENDING_PAYMENT, 'Pending Confirmation'),
+      (STATUS_COMPLETED, 'Completed'),
+  ]
+
   buyer = models.ForeignKey(
       User, on_delete=models.CASCADE, related_name='orders'
   )
   created_at = models.DateTimeField(auto_now_add=True)
+  status = models.CharField(
+      max_length=20, choices=STATUS_CHOICES, default=STATUS_CART
+  )
   is_completed = models.BooleanField(default=False)
 
   def __str__(self):
-    return f'Order #{self.id} — {self.buyer.username}'
+    return f'Order #{self.id} — {self.buyer.username} ({self.get_status_display()})'
 
   @property
   def get_subtotal(self):
@@ -81,3 +94,27 @@ class OrderItem(models.Model):
     if self.product:
       return self.product.price * self.quantity
     return 0
+
+
+class PaymentInfo(models.Model):
+  """Stores the shopkeeper's payment QR, card/transfer details, and pickup note."""
+
+  qr_image = models.ImageField(upload_to='payment_qr/', blank=True, null=True)
+  card_or_account = models.CharField(max_length=200, blank=True)
+  instructions = models.TextField(
+      blank=True,
+      default=(
+          'Scan the QR code or transfer to the card/account shown, include your'
+          ' Order # if possible, and come to the shopkeeper’s room to pick up'
+          ' your order (or pay in cash).'
+      ),
+  )
+  updated_at = models.DateTimeField(auto_now=True)
+
+  def __str__(self):
+    return 'Shop Payment Details'
+
+  @classmethod
+  def get_solo(cls):
+    obj, _ = cls.objects.get_or_create(pk=1)
+    return obj

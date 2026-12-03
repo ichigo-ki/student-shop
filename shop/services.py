@@ -107,10 +107,16 @@ class BaseShopService(ABC):
   def _get_active_order(self, create: bool = False):
     if create:
       order, _ = Order.objects.get_or_create(
-          buyer=self._user, is_completed=False
+          buyer=self._user,
+          status=Order.STATUS_CART,
+          is_completed=False,
       )
       return order
-    return Order.objects.filter(buyer=self._user, is_completed=False).first()
+    return Order.objects.filter(
+        buyer=self._user,
+        status=Order.STATUS_CART,
+        is_completed=False,
+    ).first()
 
 
 class CartService(BaseShopService):
@@ -150,11 +156,11 @@ class CartService(BaseShopService):
   def update_quantity(self, item_id: int, delta: int) -> None:
     order = self._get_active_order(create=False)
     if not order:
-      raise ShopRuleError("No active cart found.")
+      raise ShopRuleError('No active cart found.')
 
     item = OrderItem.objects.filter(pk=item_id, order=order).first()
     if not item:
-      raise ShopRuleError("Cart item not found.")
+      raise ShopRuleError('Cart item not found.')
 
     new_qty = item.quantity + delta
     if new_qty <= 0:
@@ -176,11 +182,20 @@ class CartService(BaseShopService):
 
 
 class CheckoutService(BaseShopService):
-  """Encapsulates atomic checkout validation, pricing, and stock deduction."""
+  """Handles submitting pending orders and atomically confirming payment & stock."""
 
   @transaction.atomic
-  def complete_checkout(self) -> Order:
-    order = self._get_active_order(create=False)
+  def submit_order(self) -> Order:
+    """Marks the active cart as pending shopkeeper confirmation without deducting stock yet."""
+    order = (
+        Order.objects.select_for_update()
+        .filter(
+            buyer=self._user,
+            status=Order.STATUS_CART,
+            is_completed=False,
+        )
+        .first()
+    )
     if not order:
       raise ShopRuleError('Your cart is empty.')
 
@@ -188,7 +203,43 @@ class CheckoutService(BaseShopService):
     if not items:
       raise ShopRuleError('Cannot checkout an empty cart.')
 
-    # Lock product rows during checkout to prevent race-condition overselling
+    for item in items:
+      if not item.product:
+        raise ShopRuleError('One of the items in your cart no longer exists.')
+      if item.quantity > item.product.stock:
+        raise ShopRuleError(
+            f'Insufficient stock for "{item.product.title}" '
+            f'(available: {item.product.stock}, requested: {item.quantity}).'
+        )
+
+    order.status = Order.STATUS_PENDING_PAYMENT
+    order.is_completed = False
+    order.save(update_fields=['status', 'is_completed'])
+    return order
+
+  @staticmethod
+  @transaction.atomic
+  def confirm_order(order_id: int) -> Order:
+    """Confirms a pending order, deducts product stock atomically, and completes it."""
+    order = (
+        Order.objects.select_for_update()
+        .prefetch_related('orderitem_set__product')
+        .filter(pk=order_id)
+        .first()
+    )
+    if not order:
+      raise ShopRuleError('Order not found.')
+
+    if order.status == Order.STATUS_COMPLETED or order.is_completed:
+      raise ShopRuleError(f'Order #{order.id} is already confirmed.')
+
+    if order.status != Order.STATUS_PENDING_PAYMENT:
+      raise ShopRuleError('Only pending orders can be confirmed.')
+
+    items = list(order.orderitem_set.all())
+    if not items:
+      raise ShopRuleError('Cannot confirm an empty order.')
+
     product_ids = [item.product_id for item in items if item.product_id]
     locked_products = {
         p.id: p
@@ -198,30 +249,35 @@ class CheckoutService(BaseShopService):
     for item in items:
       product = locked_products.get(item.product_id)
       if not product:
-        raise ShopRuleError('One of the items in your cart no longer exists.')
+        raise ShopRuleError(
+            f'Product for "{item}" no longer exists; cannot confirm order.'
+        )
       if item.quantity > product.stock:
         raise ShopRuleError(
             f'Insufficient stock for "{product.title}" '
             f'(available: {product.stock}, requested: {item.quantity}).'
         )
 
-    # Deduct stock and finalize order
     for item in items:
       product = locked_products[item.product_id]
       product.stock -= item.quantity
       product.save(update_fields=['stock'])
 
+    order.status = Order.STATUS_COMPLETED
     order.is_completed = True
-    order.save(update_fields=['is_completed'])
+    order.save(update_fields=['status', 'is_completed'])
     return order
 
 
 class OrderHistoryService(BaseShopService):
-  """Retrieves completed past orders for the authenticated buyer."""
+  """Retrieves submitted (pending or completed) orders for the authenticated buyer."""
 
   def get_completed_orders(self):
     return (
-        Order.objects.filter(buyer=self._user, is_completed=True)
+        Order.objects.filter(
+            buyer=self._user,
+            status__in=[Order.STATUS_PENDING_PAYMENT, Order.STATUS_COMPLETED],
+        )
         .prefetch_related('orderitem_set__product')
         .order_by('-created_at', '-id')
     )

@@ -1,20 +1,20 @@
 {% extends 'shop/base.html' %}
 
-{% block title %}Order Confirmed - Student Shop{% endblock %}
+{% block title %}Order Pending Confirmation - Student Shop{% endblock %}
 
 {% block content %}
 <div class="row justify-content-center my-4">
     <div class="col-md-8 col-lg-6">
         <div class="card border-0 shadow-sm text-center p-4 p-md-5">
             <div class="mb-3">
-                <span class="badge rounded-pill bg-success-subtle text-success px-3 py-2 fs-6">
-                    Order Confirmed
+                <span class="badge rounded-pill bg-warning-subtle text-dark border px-3 py-2 fs-6">
+                    Pending Shopkeeper Confirmation
                 </span>
             </div>
 
-            <h1 class="h2 fw-bold mb-2">Thank You for Your Order!</h1>
+            <h1 class="h2 fw-bold mb-2">Order Submitted!</h1>
             <p class="text-muted mb-4">
-                Your campus snack &amp; drink order has been placed successfully.
+                Send your payment or bring cash to the shopkeeper's room. Inventory will be updated once she confirms payment.
             </p>
 
             {% if order %}
@@ -22,6 +22,10 @@
                     <div class="d-flex justify-content-between align-items-center mb-2">
                         <span class="text-muted small">Order Number</span>
                         <span class="fw-bold">#{{ order.id }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="text-muted small">Status</span>
+                        <span class="badge bg-warning text-dark">{{ order.get_status_display }}</span>
                     </div>
                     <div class="d-flex justify-content-between align-items-center mb-2">
                         <span class="text-muted small">Total Items</span>
@@ -42,13 +46,34 @@
 
                     <hr class="my-2">
                     <div class="d-flex justify-content-between align-items-center">
-                        <span class="fw-bold">Total Paid</span>
+                        <span class="fw-bold">Total Amount</span>
                         <span class="fs-5 fw-bold text-success">{{ order.get_cart_total }} KGS</span>
                     </div>
                 </div>
             {% endif %}
 
+            {% if payment_info %}
+                <div class="bg-white rounded p-3 p-md-4 text-start mb-4 border">
+                    <h2 class="h6 fw-bold mb-2">Payment &amp; Pickup Details</h2>
+                    {% if payment_info.card_or_account %}
+                        <p class="small mb-2">
+                            <span class="text-muted">Card / Account:</span>
+                            <span class="fw-semibold">{{ payment_info.card_or_account }}</span>
+                        </p>
+                    {% endif %}
+                    {% if payment_info.instructions %}
+                        <p class="small text-muted mb-3">{{ payment_info.instructions }}</p>
+                    {% endif %}
+                    {% if payment_info.qr_image %}
+                        <div class="text-center">
+                            <img src="{{ payment_info.qr_image.url }}" alt="Shopkeeper Payment QR Code" class="img-thumbnail" style="max-width: 210px;">
+                        </div>
+                    {% endif %}
+                </div>
+            {% endif %}
+
             <div class="d-grid gap-2">
+                <a href="{% url 'shop:order_history' %}" class="btn btn-outline-primary">View My Orders</a>
                 <a href="{% url 'shop:product_list' %}" class="btn btn-primary btn-lg">Back to Snacks &amp; Drinks</a>
             </div>
         </div>

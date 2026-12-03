@@ -7,7 +7,8 @@ from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 from .forms import ProductManageForm, StudentRegistrationForm
-from .models import Product
+from .models import Order, PaymentInfo, Product
+from .services import CheckoutService, ShopRuleError
 
 
 def owner_required(view_func):
@@ -51,8 +52,16 @@ class StudentLogoutView(LogoutView):
 
 @owner_required
 def manage_products(request):
-  """Shop-owner dashboard to view products and add new items."""
+  """Shop-owner dashboard to view products, add items, manage payment info, and confirm orders."""
   products = Product.objects.select_related('category').order_by('-created_at')
+  pending_orders = (
+      Order.objects.filter(status=Order.STATUS_PENDING_PAYMENT)
+      .select_related('buyer')
+      .prefetch_related('orderitem_set__product')
+      .order_by('-created_at', '-id')
+  )
+  payment_info = PaymentInfo.get_solo()
+
   if request.method == 'POST':
     form = ProductManageForm(request.POST, request.FILES)
     if form.is_valid():
@@ -65,8 +74,42 @@ def manage_products(request):
   return render(
       request,
       'shop/manage_products.html',
-      {'products': products, 'form': form},
+      {
+          'products': products,
+          'form': form,
+          'pending_orders': pending_orders,
+          'payment_info': payment_info,
+      },
   )
+
+
+@owner_required
+@require_POST
+def confirm_order(request, order_id):
+  """Confirms payment for a pending order and deducts product stock atomically."""
+  try:
+    order = CheckoutService.confirm_order(order_id)
+    messages.success(
+        request,
+        f'Confirmed Order #{order.id} and updated product inventory.',
+    )
+  except ShopRuleError as exc:
+    messages.error(request, str(exc))
+  return redirect('shop:manage_products')
+
+
+@owner_required
+@require_POST
+def update_payment_info(request):
+  """Updates the shopkeeper's QR image, card/account details, and payment instructions."""
+  payment_info = PaymentInfo.get_solo()
+  payment_info.card_or_account = request.POST.get('card_or_account', '').strip()
+  payment_info.instructions = request.POST.get('instructions', '').strip()
+  if 'qr_image' in request.FILES:
+    payment_info.qr_image = request.FILES['qr_image']
+  payment_info.save()
+  messages.success(request, 'Updated shop payment details.')
+  return redirect('shop:manage_products')
 
 
 @owner_required

@@ -6,14 +6,69 @@
 <div class="d-flex justify-content-between align-items-center mb-4">
     <div>
         <h1 class="h2 fw-bold mb-1">Manage Shop Products</h1>
-        <p class="text-muted small mb-0">Add new campus snacks &amp; drinks, update stock, or edit existing items.</p>
+        <p class="text-muted small mb-0">Add snacks &amp; drinks, update stock, confirm payments, and set payment info.</p>
     </div>
     <a href="{% url 'shop:product_list' %}" class="btn btn-outline-secondary btn-sm">View Storefront</a>
 </div>
 
+<!-- Pending Orders to Confirm -->
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <h2 class="h5 fw-bold mb-0">Pending Orders (Confirm Payment)</h2>
+        <span class="badge bg-warning text-dark">{{ pending_orders|length }} pending</span>
+    </div>
+
+    {% if pending_orders %}
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th scope="col">Order</th>
+                        <th scope="col">Student</th>
+                        <th scope="col">Items</th>
+                        <th scope="col" class="text-end">Total</th>
+                        <th scope="col" class="text-end">Confirm</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for order in pending_orders %}
+                        <tr>
+                            <td class="fw-semibold">#{{ order.id }}</td>
+                            <td>{{ order.buyer.username }}</td>
+                            <td class="small">
+                                {% for item in order.orderitem_set.all %}
+                                    <div>
+                                        {% if item.product %}
+                                            {{ item.product.title }} &times; {{ item.quantity }}
+                                            <span class="text-muted">(stock: {{ item.product.stock }})</span>
+                                        {% else %}
+                                            Deleted Product &times; {{ item.quantity }}
+                                        {% endif %}
+                                    </div>
+                                {% endfor %}
+                            </td>
+                            <td class="text-end fw-bold text-success text-nowrap">{{ order.get_cart_total }} KGS</td>
+                            <td class="text-end">
+                                <form method="post" action="{% url 'shop:confirm_order' order.id %}" class="d-inline m-0">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-success btn-sm">Confirm Payment</button>
+                                </form>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <div class="card-body text-muted small">
+            No pending orders waiting for payment confirmation right now.
+        </div>
+    {% endif %}
+</div>
+
 <div class="row g-4">
-    <!-- Add Product Form -->
-    <div class="col-lg-5">
+    <!-- Left Column: Add Product + Shop Payment Info -->
+    <div class="col-lg-5 d-flex flex-column gap-4">
         <div class="card border-0 shadow-sm p-4">
             <h2 class="h5 fw-bold mb-3">Add New Product</h2>
 
@@ -46,9 +101,54 @@
                 </div>
             </form>
         </div>
+
+        <div class="card border-0 shadow-sm p-4">
+            <h2 class="h5 fw-bold mb-3">Payment QR &amp; Card Details</h2>
+            <form method="post" action="{% url 'shop:update_payment_info' %}" enctype="multipart/form-data">
+                {% csrf_token %}
+                <div class="mb-3">
+                    <label for="id_card_or_account" class="form-label fw-semibold small">Card / Phone / Wallet Number</label>
+                    <input
+                        type="text"
+                        id="id_card_or_account"
+                        name="card_or_account"
+                        value="{{ payment_info.card_or_account }}"
+                        placeholder="e.g., MBank / Card **** 1234"
+                        class="form-control form-control-sm"
+                    >
+                </div>
+                <div class="mb-3">
+                    <label for="id_qr_image" class="form-label fw-semibold small">Payment QR Code Image</label>
+                    <input
+                        type="file"
+                        id="id_qr_image"
+                        name="qr_image"
+                        accept="image/*"
+                        class="form-control form-control-sm"
+                    >
+                    {% if payment_info.qr_image %}
+                        <div class="mt-2">
+                            <img src="{{ payment_info.qr_image.url }}" alt="Current QR Code" class="img-thumbnail" style="max-width: 120px;">
+                        </div>
+                    {% endif %}
+                </div>
+                <div class="mb-3">
+                    <label for="id_instructions" class="form-label fw-semibold small">Instructions for Students</label>
+                    <textarea
+                        id="id_instructions"
+                        name="instructions"
+                        rows="3"
+                        class="form-control form-control-sm"
+                    >{{ payment_info.instructions }}</textarea>
+                </div>
+                <div class="d-grid">
+                    <button type="submit" class="btn btn-outline-dark btn-sm">Save Payment Info</button>
+                </div>
+            </form>
+        </div>
     </div>
 
-    <!-- Current Inventory Table -->
+    <!-- Right Column: Current Inventory Table -->
     <div class="col-lg-7">
         <div class="card border-0 shadow-sm">
             <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">

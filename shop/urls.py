@@ -46,4 +46,14 @@ urlpatterns = [
         views.update_cart_quantity,
         name='update_cart_quantity',
     ),
+    path(
+        'manage/orders/<int:order_id>/confirm/',
+        auth_views.confirm_order,
+        name='confirm_order',
+    ),
+    path(
+        'manage/payment-info/',
+        auth_views.update_payment_info,
+        name='update_payment_info',
+    ),
 ]

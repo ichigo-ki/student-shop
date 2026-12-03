@@ -297,7 +297,9 @@ class CartAndBusinessRuleTests(TestCase):
     self.client.post(reverse('shop:add_to_cart', args=[self.buldak.pk]))
     self.client.post(reverse('shop:add_to_cart', args=[self.buldak.pk]))
 
-    order = Order.objects.get(buyer=self.student, is_completed=False)
+    order = Order.objects.get(
+        buyer=self.student, status=Order.STATUS_CART, is_completed=False
+    )
     self.assertEqual(order.get_cart_items_count, 2)
     self.assertEqual(order.get_cart_total, Decimal('400.00'))
 
@@ -305,25 +307,30 @@ class CartAndBusinessRuleTests(TestCase):
     self.client.post(reverse('shop:remove_from_cart', args=[item.id]))
     self.assertEqual(order.orderitem_set.count(), 0)
 
-  def test_empty_cart_checkout_does_not_complete_order(self):
+  def test_empty_cart_checkout_does_not_create_pending_order(self):
     response = self.client.post(reverse('shop:checkout'))
     self.assertRedirects(response, reverse('shop:cart_detail'))
     self.assertFalse(
-        Order.objects.filter(buyer=self.student, is_completed=True).exists()
+        Order.objects.filter(
+            buyer=self.student, status=Order.STATUS_PENDING_PAYMENT
+        ).exists()
     )
 
-  def test_checkout_completes_non_empty_cart(self):
-    # 4 x 200 som = 800 som subtotal
+  def test_checkout_sets_pending_payment_without_completing(self):
+    # 4 x 200 som = 800 som subtotal -> 760 som after 5% bulk discount
     for _ in range(4):
       self.client.post(reverse('shop:add_to_cart', args=[self.buldak.pk]))
 
-    order = Order.objects.get(buyer=self.student, is_completed=False)
+    order = Order.objects.get(
+        buyer=self.student, status=Order.STATUS_CART, is_completed=False
+    )
     self.assertEqual(order.get_cart_total, Decimal('760.00'))
 
     response = self.client.post(reverse('shop:checkout'))
     self.assertEqual(response.status_code, 200)
     order.refresh_from_db()
-    self.assertTrue(order.is_completed)
+    self.assertEqual(order.status, Order.STATUS_PENDING_PAYMENT)
+    self.assertFalse(order.is_completed)
 
 
 class OOPAndStockTests(TestCase):
@@ -346,42 +353,65 @@ class OOPAndStockTests(TestCase):
         username='oop_student',
         password='StrongPassword123!',
     )
+    self.owner = User.objects.create_user(
+        username='oop_owner',
+        password='OwnerPassword123!',
+        is_staff=True,
+    )
     self.client.login(username='oop_student', password='StrongPassword123!')
 
   def test_below_800_som_uses_standard_pricing(self):
     for _ in range(3):  # 3 x 200 = 600 KGS (< 800 KGS)
       self.client.post(reverse('shop:add_to_cart', args=[self.item.pk]))
 
-    order = Order.objects.get(buyer=self.student, is_completed=False)
+    order = Order.objects.get(
+        buyer=self.student, status=Order.STATUS_CART, is_completed=False
+    )
     self.assertEqual(order.get_subtotal, Decimal('600.00'))
     self.assertEqual(order.get_discount_amount, Decimal('0.00'))
     self.assertEqual(order.get_cart_total, Decimal('600.00'))
 
-  def test_bulk_discount_and_stock_deduction_at_800_som(self):
-    for _ in range(4):  # 4 x 200 = 800 KGS (>= 800 KGS -> 5% off = 760 KGS)
+  def test_bulk_discount_and_stock_deduction_upon_payment_confirmation(self):
+    for _ in range(2):  # 2 x 200 = 400 KGS; 5 initial stock -> 3 left after confirm
       response = self.client.post(
           reverse('shop:add_to_cart', args=[self.item.pk])
       )
       self.assertEqual(response.status_code, 302)
 
-    order = Order.objects.get(buyer=self.student, is_completed=False)
-    self.assertEqual(order.get_subtotal, Decimal('800.00'))
-    self.assertEqual(order.get_discount_amount, Decimal('40.00'))
-    self.assertEqual(order.get_cart_total, Decimal('760.00'))
-
+    order = Order.objects.get(
+        buyer=self.student, status=Order.STATUS_CART, is_completed=False
+    )
     checkout_response = self.client.post(reverse('shop:checkout'))
     self.assertEqual(checkout_response.status_code, 200)
 
+    # Stock must NOT drop yet at checkout
     order.refresh_from_db()
     self.item.refresh_from_db()
+    self.assertEqual(order.status, Order.STATUS_PENDING_PAYMENT)
+    self.assertFalse(order.is_completed)
+    self.assertEqual(self.item.stock, 5)
+
+    # Shopkeeper confirms payment -> stock drops from 5 to 3 and order completes
+    self.client.logout()
+    self.client.login(username='oop_owner', password='OwnerPassword123!')
+    confirm_response = self.client.post(
+        reverse('shop:confirm_order', args=[order.id])
+    )
+    self.assertRedirects(confirm_response, reverse('shop:manage_products'))
+
+    order.refresh_from_db()
+    self.item.refresh_from_db()
+    self.assertEqual(order.status, Order.STATUS_COMPLETED)
     self.assertTrue(order.is_completed)
-    self.assertEqual(self.item.stock, 1)  # 5 initial - 4 bought = 1 left
+    self.assertEqual(self.item.stock, 3)
 
   def test_cannot_add_more_than_available_stock(self):
     for _ in range(6):  # stock is only 5
       self.client.post(reverse('shop:add_to_cart', args=[self.item.pk]))
 
-    order = Order.objects.get(buyer=self.student, is_completed=False)
+    order = Order.objects.get(
+        buyer=self.student, status=Order.STATUS_CART, is_completed=False
+    )
     self.assertEqual(order.get_cart_items_count, 5)
 
   def test_cannot_add_out_of_stock_product(self):
@@ -389,7 +419,9 @@ class OOPAndStockTests(TestCase):
         reverse('shop:add_to_cart', args=[self.out_of_stock_item.pk])
     )
     self.assertFalse(
-        Order.objects.filter(buyer=self.student, is_completed=False).exists()
+        Order.objects.filter(
+            buyer=self.student, status=Order.STATUS_CART, is_completed=False
+        ).exists()
     )
 
   def test_cart_disables_increase_button_at_max_stock(self):
@@ -458,22 +490,28 @@ class OrderHistoryTests(TestCase):
     self.assertEqual(response.status_code, 302)
     self.assertIn(reverse('shop:login'), response.url)
 
-  def test_order_history_shows_only_own_completed_orders(self):
+  def test_order_history_shows_only_own_submitted_orders(self):
     # Completed order for student (4 x 250 = 1000 KGS -> 5% discount = 950 KGS)
     completed_order = Order.objects.create(
-        buyer=self.student, is_completed=True
+        buyer=self.student,
+        status=Order.STATUS_COMPLETED,
+        is_completed=True,
     )
     OrderItem.objects.create(
         order=completed_order, product=self.coffee, quantity=4
     )
 
-    # Active (incomplete) cart for student — should NOT appear in order history
-    active_cart = Order.objects.create(buyer=self.student, is_completed=False)
+    # Active cart for student — should NOT appear in order history
+    active_cart = Order.objects.create(
+        buyer=self.student, status=Order.STATUS_CART, is_completed=False
+    )
     OrderItem.objects.create(order=active_cart, product=self.coffee, quantity=1)
 
-    # Completed order for another user — should NOT appear
+    # Order for another user — should NOT appear
     other_order = Order.objects.create(
-        buyer=self.other_student, is_completed=True
+        buyer=self.other_student,
+        status=Order.STATUS_COMPLETED,
+        is_completed=True,
     )
     OrderItem.objects.create(order=other_order, product=self.coffee, quantity=2)
 

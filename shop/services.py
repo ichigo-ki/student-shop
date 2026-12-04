@@ -13,10 +13,6 @@ class ShopRuleError(Exception):
   """Custom domain exception raised when a shop business rule is violated."""
 
 
-import re
-from django.contrib.auth.models import User
-
-
 class AccountService:
     """Handles profile and credential updates for students and staff."""
 

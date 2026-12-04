@@ -1,6 +1,9 @@
 from abc import ABC, abstractmethod
 from decimal import Decimal, ROUND_HALF_UP
+import json
 import re
+import urllib.parse
+import urllib.request
 
 from django.contrib.auth.models import User
 from django.db import transaction
@@ -13,36 +16,93 @@ class ShopRuleError(Exception):
   """Custom domain exception raised when a shop business rule is violated."""
 
 
+def send_telegram_order_alert(order_id: int) -> None:
+  """Sends a Telegram notification to the shopkeeper when a pending order is submitted."""
+  bot_token = '9177096289:AAFv6dlu-k523dWPZk6bDwQ_JR4Yl2rZtd4'
+  chat_id = '5605089773'
+
+  order = (
+      Order.objects.select_related('buyer')
+      .prefetch_related('orderitem_set__product')
+      .filter(pk=order_id)
+      .first()
+  )
+  if not order:
+    return
+
+  item_lines = []
+  computed_subtotal = Decimal('0.00')
+  for item in order.orderitem_set.all():
+    title = item.product.title if item.product else f'Item #{item.product_id}'
+    unit_price = (
+        item.product.price
+        if item.product and item.product.price is not None
+        else Decimal('0.00')
+    )
+    line_total = unit_price * item.quantity
+    computed_subtotal += line_total
+    item_lines.append(f'• {title} x{item.quantity} ({line_total} KGS)')
+
+  strategy = PricingFactory.get_strategy(computed_subtotal)
+  final_total = strategy.calculate_total(computed_subtotal)
+  items_text = '\n'.join(item_lines) if item_lines else '• No items listed'
+  buyer_name = order.buyer.username if order.buyer else 'Unknown user'
+
+  message = (
+      f'🛒 New Pending Order #{order.id}\n'
+      f'Student: {buyer_name}\n'
+      f'Items:\n{items_text}\n'
+      f'Total: {final_total} KGS\n'
+      f'Action: Open /manage/ to confirm or cancel.'
+  )
+
+  url = f'https://api.telegram.org/bot{bot_token}/sendMessage'
+  payload = urllib.parse.urlencode(
+      {'chat_id': chat_id, 'text': message}
+  ).encode('utf-8')
+  req = urllib.request.Request(url, data=payload, method='POST')
+
+  try:
+    with urllib.request.urlopen(req, timeout=5) as resp:
+      json.loads(resp.read().decode('utf-8'))
+  except Exception:
+    pass
+
+
 class AccountService:
-    """Handles profile and credential updates for students and staff."""
+  """Handles profile and credential updates for students and staff."""
 
-    USERNAME_PATTERN = re.compile(r'^[A-Za-z0-9_]+$')
+  USERNAME_PATTERN = re.compile(r'^[A-Za-z0-9_]+$')
 
-    def __init__(self, user):
-        self.user = user
+  def __init__(self, user):
+    self.user = user
 
-    def update_username(self, new_username: str) -> str:
-        cleaned = (new_username or '').strip()
-        if not cleaned:
-            raise ShopRuleError('Username cannot be empty.')
+  def update_username(self, new_username: str) -> str:
+    cleaned = (new_username or '').strip()
+    if not cleaned:
+      raise ShopRuleError('Username cannot be empty.')
 
-        if cleaned == self.user.username:
-            raise ShopRuleError('That is already your current username.')
+    if cleaned == self.user.username:
+      raise ShopRuleError('That is already your current username.')
 
-        if len(cleaned) > 150:
-            raise ShopRuleError('Username must be 150 characters or fewer.')
+    if len(cleaned) > 150:
+      raise ShopRuleError('Username must be 150 characters or fewer.')
 
-        if not self.USERNAME_PATTERN.fullmatch(cleaned):
-            raise ShopRuleError(
-                'Username may only contain letters, numbers, and underscores.'
-            )
+    if not self.USERNAME_PATTERN.fullmatch(cleaned):
+      raise ShopRuleError(
+          'Username may only contain letters, numbers, and underscores.'
+      )
 
-        if User.objects.filter(username__iexact=cleaned).exclude(pk=self.user.pk).exists():
-            raise ShopRuleError('That username is already taken.')
+    if (
+        User.objects.filter(username__iexact=cleaned)
+        .exclude(pk=self.user.pk)
+        .exists()
+    ):
+      raise ShopRuleError('That username is already taken.')
 
-        self.user.username = cleaned
-        self.user.save(update_fields=['username'])
-        return cleaned
+    self.user.username = cleaned
+    self.user.save(update_fields=['username'])
+    return cleaned
 
 
 # =========================================================
@@ -251,6 +311,9 @@ class CheckoutService(BaseShopService):
     order.status = Order.STATUS_PENDING_PAYMENT
     order.is_completed = False
     order.save(update_fields=['status', 'is_completed'])
+    transaction.on_commit(
+        lambda order_id=order.id: send_telegram_order_alert(order_id)
+    )
     return order
 
   @staticmethod

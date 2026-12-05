@@ -53,6 +53,7 @@ class Order(models.Model):
       max_length=20, choices=STATUS_CHOICES, default=STATUS_CART
   )
   is_completed = models.BooleanField(default=False)
+  telegram_notified = models.BooleanField(default=False)
 
   def __str__(self):
     return f'Order #{self.id} — {self.buyer.username} ({self.get_status_display()})'

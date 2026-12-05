@@ -13,15 +13,18 @@ from .services import (
     PricingFactory,
     ProductCatalogService,
     ShopRuleError,
+    maybe_retry_unsent_telegram_alerts,
 )
 
 
 def welcome(request):
+    maybe_retry_unsent_telegram_alerts()
     return render(request, 'shop/welcome.html')
 
 
 @login_required
 def home(request, category_slug=None):
+    maybe_retry_unsent_telegram_alerts()
     category = None
     categories = Category.objects.all()
 

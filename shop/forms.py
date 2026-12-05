@@ -50,3 +50,44 @@ class ProductManageForm(forms.ModelForm):
   class Meta:
     model = Product
     fields = ('category', 'title', 'description', 'price', 'stock', 'image')
+
+    def save(self, commit=True):
+        product = super().save(commit=False)
+        if commit:
+            product.save()
+            self.save_m2m()
+            self._optimize_product_image(product)
+        return product
+
+    def _optimize_product_image(self, product):
+        if not product.image or not getattr(product.image, 'path', None):
+            return
+        try:
+            from PIL import Image, ImageOps
+            img_path = product.image.path
+            with Image.open(img_path) as img:
+                img = ImageOps.exif_transpose(img)
+                max_side = 1200
+                w, h = img.size
+                resized = False
+                if max(w, h) > max_side:
+                    if w >= h:
+                        new_w = max_side
+                        new_h = max(1, int(h * (max_side / w)))
+                    else:
+                        new_h = max_side
+                        new_w = max(1, int(w * (max_side / h)))
+                    img = img.resize((new_w, new_h), Image.Resampling.LANCZOS)
+                    resized = True
+
+                fmt = (img.format or 'JPEG').upper()
+                if fmt in ('JPEG', 'JPG'):
+                    if img.mode not in ('RGB', 'L'):
+                        img = img.convert('RGB')
+                    img.save(img_path, format='JPEG', quality=85, optimize=True)
+                elif fmt == 'PNG' and resized:
+                    img.save(img_path, format='PNG', optimize=True)
+                elif fmt == 'WEBP':
+                    img.save(img_path, format='WEBP', quality=85, method=4)
+        except Exception:
+            pass

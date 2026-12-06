@@ -4,7 +4,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import SetPasswordForm
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
-from .models import Category, Order, PaymentInfo, Product
+from .models import Category, PaymentInfo, Product
 from .services import (
     AccountService,
     CartService,
@@ -62,7 +62,7 @@ def product_detail(request, pk):
 @login_required
 def add_to_cart(request, pk):
     product = get_object_or_404(Product, pk=pk)
-    cart_service = CartService(request.user)
+    cart_service = CartService(request)
     try:
         cart_service.add_product(product, quantity=1)
         messages.success(request, f'Added "{product.title}" to your cart.')
@@ -73,18 +73,12 @@ def add_to_cart(request, pk):
 
 @login_required
 def cart_detail(request):
-    order = Order.objects.filter(
-        buyer=request.user,
-        status=Order.STATUS_CART,
-        is_completed=False,
-    ).first()
-    pricing_strategy = None
-    if order:
-        pricing_strategy = PricingFactory.get_strategy(order.get_subtotal)
+    cart_service = CartService(request)
+    cart = cart_service.get_cart_summary()
 
     context = {
-        'order': order,
-        'pricing_strategy': pricing_strategy,
+        'cart': cart,
+        'pricing_strategy': cart['strategy'],
         'bulk_threshold': PricingFactory.BULK_THRESHOLD,
         'payment_info': PaymentInfo.get_solo(),
     }
@@ -93,7 +87,7 @@ def cart_detail(request):
 
 @login_required
 def remove_from_cart(request, item_id):
-    cart_service = CartService(request.user)
+    cart_service = CartService(request)
     try:
         cart_service.remove_item(item_id)
         messages.info(request, 'Item removed from your cart.')
@@ -105,7 +99,7 @@ def remove_from_cart(request, item_id):
 @login_required
 def checkout(request):
     if request.method == 'POST':
-        checkout_service = CheckoutService(request.user)
+        checkout_service = CheckoutService(request)
         try:
             pending_order = checkout_service.submit_order()
             return render(
@@ -132,7 +126,7 @@ def update_cart_quantity(request, item_id):
     if delta == 0:
         return redirect('shop:cart_detail')
 
-    service = CartService(request.user)
+    service = CartService(request)
     try:
         service.update_quantity(item_id=item_id, delta=delta)
     except ShopRuleError as exc:

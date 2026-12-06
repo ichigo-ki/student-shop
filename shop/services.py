@@ -186,37 +186,41 @@ class PricingFactory:
 
 
 # =========================================================
-# 2. INHERITANCE & ENCAPSULATION: Cart & Checkout Services
+# 2. SESSION CART & TRANSACTIONAL CHECKOUT SERVICES
 # =========================================================
-class BaseShopService(ABC):
-  """Base service encapsulating user ownership and active-cart lookup."""
+class CartService:
+  """Manages active shopping cart items in the user's session without creating Orders yet."""
 
-  def __init__(self, user):
-    if not user or not user.is_authenticated:
+  SESSION_KEY = 'cart'
+
+  def __init__(self, request):
+    self.request = request
+    self.user = request.user
+    if not self.user or not self.user.is_authenticated:
       raise ShopRuleError('You must be logged in to manage a cart.')
-    self._user = user
 
-  @property
-  def user(self):
-    return self._user
+  def _get_raw_cart(self) -> dict[str, int]:
+    raw = self.request.session.get(self.SESSION_KEY, {})
+    if not isinstance(raw, dict):
+      return {}
+    cleaned: dict[str, int] = {}
+    for product_id, qty in raw.items():
+      try:
+        qty_int = int(qty)
+        if qty_int > 0:
+          cleaned[str(product_id)] = qty_int
+      except (TypeError, ValueError):
+        continue
+    return cleaned
 
-  def _get_active_order(self, create: bool = False):
-    if create:
-      order, _ = Order.objects.get_or_create(
-          buyer=self._user,
-          status=Order.STATUS_CART,
-          is_completed=False,
-      )
-      return order
-    return Order.objects.filter(
-        buyer=self._user,
-        status=Order.STATUS_CART,
-        is_completed=False,
-    ).first()
+  def _save_raw_cart(self, cart_data: dict[str, int]) -> None:
+    self.request.session[self.SESSION_KEY] = cart_data
+    self.request.session.modified = True
 
-
-class CartService(BaseShopService):
-  """Encapsulates cart mutations and stock availability validation."""
+  def clear_cart(self) -> None:
+    if self.SESSION_KEY in self.request.session:
+      del self.request.session[self.SESSION_KEY]
+      self.request.session.modified = True
 
   def _validate_stock(self, product: Product, desired_qty: int) -> None:
     if product.stock <= 0:
@@ -226,91 +230,164 @@ class CartService(BaseShopService):
           f'Only {product.stock} unit(s) of "{product.title}" left in stock.'
       )
 
-  def add_product(self, product: Product, quantity: int = 1) -> OrderItem:
+  def add_product(self, product: Product, quantity: int = 1) -> None:
     if quantity <= 0:
       raise ShopRuleError('Quantity must be at least 1.')
 
-    existing_order = self._get_active_order(create=False)
-    existing_item = (
-        OrderItem.objects.filter(order=existing_order, product=product).first()
-        if existing_order
-        else None
-    )
-    new_qty = (existing_item.quantity if existing_item else 0) + quantity
+    cart = self._get_raw_cart()
+    key = str(product.pk)
+    new_qty = cart.get(key, 0) + quantity
     self._validate_stock(product, new_qty)
 
-    order = existing_order or self._get_active_order(create=True)
-    if existing_item:
-      existing_item.quantity = new_qty
-      existing_item.save()
-      return existing_item
+    cart[key] = new_qty
+    self._save_raw_cart(cart)
 
-    return OrderItem.objects.create(
-        order=order, product=product, quantity=quantity
-    )
-
-  def update_quantity(self, item_id: int, delta: int) -> None:
-    order = self._get_active_order(create=False)
-    if not order:
-      raise ShopRuleError('No active cart found.')
-
-    item = OrderItem.objects.filter(pk=item_id, order=order).first()
-    if not item:
+  def update_quantity(self, product_id: int, delta: int) -> None:
+    cart = self._get_raw_cart()
+    key = str(product_id)
+    if key not in cart:
       raise ShopRuleError('Cart item not found.')
 
-    new_qty = item.quantity + delta
+    new_qty = cart[key] + delta
     if new_qty <= 0:
-      item.delete()
+      del cart[key]
+      self._save_raw_cart(cart)
       return
 
-    self._validate_stock(item.product, new_qty)
-    item.quantity = new_qty
-    item.save()
+    product = Product.objects.filter(pk=product_id).first()
+    if not product:
+      del cart[key]
+      self._save_raw_cart(cart)
+      raise ShopRuleError('That product is no longer available.')
 
-  def remove_item(self, item_id: int) -> None:
-    order = self._get_active_order(create=False)
-    if not order:
-      raise ShopRuleError('No active cart found.')
-    item = OrderItem.objects.filter(id=item_id, order=order).first()
-    if not item:
+    self._validate_stock(product, new_qty)
+    cart[key] = new_qty
+    self._save_raw_cart(cart)
+
+  def remove_item(self, product_id: int) -> None:
+    cart = self._get_raw_cart()
+    key = str(product_id)
+    if key not in cart:
       raise ShopRuleError('Cart item not found.')
-    item.delete()
+    del cart[key]
+    self._save_raw_cart(cart)
+
+  def get_cart_summary(self) -> dict:
+    cart = self._get_raw_cart()
+    if not cart:
+      return {
+          'items': [],
+          'items_count': 0,
+          'subtotal': Decimal('0.00'),
+          'discount_amount': Decimal('0.00'),
+          'total': Decimal('0.00'),
+          'strategy': None,
+      }
+
+    product_ids = [int(pid) for pid in cart.keys()]
+    products_by_id = {
+        p.pk: p for p in Product.objects.filter(pk__in=product_ids)
+    }
+
+    items = []
+    subtotal = Decimal('0.00')
+    items_count = 0
+    changed = False
+
+    for pid_str, qty in list(cart.items()):
+      pid = int(pid_str)
+      product = products_by_id.get(pid)
+      if not product:
+        del cart[pid_str]
+        changed = True
+        continue
+
+      line_total = (product.price * qty).quantize(
+          Decimal('0.01'), rounding=ROUND_HALF_UP
+      )
+      subtotal += line_total
+      items_count += qty
+      items.append({
+          'product': product,
+          'product_id': product.pk,
+          'quantity': qty,
+          'line_total': line_total,
+      })
+
+    if changed:
+      self._save_raw_cart(cart)
+
+    strategy = PricingFactory.get_strategy(subtotal)
+    total = strategy.calculate_total(subtotal)
+    discount_amount = strategy.get_discount_amount(subtotal)
+
+    return {
+        'items': items,
+        'items_count': items_count,
+        'subtotal': subtotal.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP),
+        'discount_amount': discount_amount,
+        'total': total,
+        'strategy': strategy,
+    }
 
 
-class CheckoutService(BaseShopService):
-  """Handles submitting pending orders and atomically confirming or cancelling them."""
+class CheckoutService:
+  """Creates real pending Orders only when the user submits checkout."""
+
+  def __init__(self, request):
+    self.request = request
+    self.user = request.user
+    if not self.user or not self.user.is_authenticated:
+      raise ShopRuleError('You must be logged in to checkout.')
 
   @transaction.atomic
   def submit_order(self) -> Order:
-    """Marks the active cart as pending shopkeeper confirmation without deducting stock yet."""
-    order = (
-        Order.objects.select_for_update()
-        .filter(
-            buyer=self._user,
-            status=Order.STATUS_CART,
-            is_completed=False,
-        )
-        .first()
-    )
-    if not order:
+    """Validates cart items and creates a pending Order + OrderItems atomically."""
+    cart_service = CartService(self.request)
+    raw_cart = cart_service._get_raw_cart()
+    if not raw_cart:
       raise ShopRuleError('Your cart is empty.')
 
-    items = list(order.orderitem_set.select_related('product').all())
-    if not items:
+    product_ids = [int(pid) for pid in raw_cart.keys()]
+    locked_products = {
+        p.pk: p
+        for p in Product.objects.select_for_update().filter(pk__in=product_ids)
+    }
+
+    validated_lines: list[tuple[Product, int]] = []
+    for pid_str, qty in raw_cart.items():
+      pid = int(pid_str)
+      product = locked_products.get(pid)
+      if not product:
+        raise ShopRuleError('One of the items in your cart no longer exists.')
+      if qty <= 0:
+        continue
+      if product.stock <= 0:
+        raise ShopRuleError(f'"{product.title}" is currently out of stock.')
+      if qty > product.stock:
+        raise ShopRuleError(
+            f'Insufficient stock for "{product.title}" '
+            f'(available: {product.stock}, requested: {qty}).'
+        )
+      validated_lines.append((product, qty))
+
+    if not validated_lines:
       raise ShopRuleError('Cannot checkout an empty cart.')
 
-    for item in items:
-      if not item.product:
-        raise ShopRuleError('One of the items in your cart no longer exists.')
-      if item.quantity > item.product.stock:
-        raise ShopRuleError(
-            f'Insufficient stock for "{item.product.title}" '
-            f'(available: {item.product.stock}, requested: {item.quantity}).'
-        )
+    order = Order.objects.create(
+        buyer=self.user,
+        status=Order.STATUS_PENDING_PAYMENT,
+        is_completed=False,
+    )
 
-    order.status = Order.STATUS_PENDING_PAYMENT
-    order.is_completed = False
-    order.save(update_fields=['status', 'is_completed'])
+    for product, qty in validated_lines:
+      OrderItem.objects.create(
+          order=order,
+          product=product,
+          quantity=qty,
+      )
+
+    cart_service.clear_cart()
     transaction.on_commit(
         lambda order_id=order.id: send_telegram_order_alert(order_id)
     )
@@ -396,13 +473,18 @@ class CheckoutService(BaseShopService):
     return order
 
 
-class OrderHistoryService(BaseShopService):
+class OrderHistoryService:
   """Retrieves submitted (pending, completed, or cancelled) orders for the authenticated buyer."""
+
+  def __init__(self, user):
+    if not user or not user.is_authenticated:
+      raise ShopRuleError('You must be logged in to view order history.')
+    self.user = user
 
   def get_completed_orders(self):
     return (
         Order.objects.filter(
-            buyer=self._user,
+            buyer=self.user,
             status__in=[
                 Order.STATUS_PENDING_PAYMENT,
                 Order.STATUS_COMPLETED,

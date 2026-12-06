@@ -99,8 +99,9 @@ class OrderItem(models.Model):
 
 
 class PaymentInfo(models.Model):
-  """Stores the shopkeeper's payment QR, card/transfer details, and pickup note."""
+  """Stores the shopkeeper's open status, payment QR, card/transfer details, and pickup note."""
 
+  is_open = models.BooleanField(default=True)
   qr_image = models.ImageField(upload_to='payment_qr/', blank=True, null=True)
   card_or_account = models.CharField(max_length=200, blank=True)
   instructions = models.TextField(

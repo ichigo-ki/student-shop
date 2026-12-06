@@ -6,7 +6,7 @@
 <div class="d-flex justify-content-between align-items-center mb-4">
     <div>
         <h1 class="h2 fw-bold mb-1">Manage Shop Products</h1>
-        <p class="text-muted small mb-0">Add snacks &amp; drinks, update stock, confirm payments, and set payment info.</p>
+        <p class="text-muted small mb-0">Add snacks &amp; drinks, update stock, confirm payments, and set shop status &amp; payment info.</p>
     </div>
     <a href="{% url 'shop:product_list' %}" class="btn btn-outline-secondary btn-sm">View Storefront</a>
 </div>
@@ -47,6 +47,7 @@
                                     </div>
                                 {% endfor %}
                             </td>
+                            <td class="text-end fw-semibold text-nowrap">{{ order.total_price }} KGS</td>
                             <td class="text-end text-nowrap">
                                 <form method="post" action="{% url 'shop:confirm_order' order.id %}" class="d-inline m-0">
                                     {% csrf_token %}
@@ -70,7 +71,7 @@
 </div>
 
 <div class="row g-4">
-    <!-- Left Column: Add Product + Shop Payment Info -->
+    <!-- Left Column: Add Product + Shop Status & Payment Info -->
     <div class="col-lg-5 d-flex flex-column gap-4">
         <div class="card border-0 shadow-sm p-4">
             <h2 class="h5 fw-bold mb-3">Add New Product</h2>
@@ -106,9 +107,32 @@
         </div>
 
         <div class="card border-0 shadow-sm p-4">
-            <h2 class="h5 fw-bold mb-3">Payment QR &amp; Card Details</h2>
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2 class="h5 fw-bold mb-0">Shop Status &amp; Payment Details</h2>
+                {% if payment_info.is_open %}
+                    <span class="badge rounded-pill text-bg-success">Open</span>
+                {% else %}
+                    <span class="badge rounded-pill text-bg-secondary">Closed</span>
+                {% endif %}
+            </div>
             <form method="post" action="{% url 'shop:update_payment_info' %}" enctype="multipart/form-data">
                 {% csrf_token %}
+                <div class="form-check form-switch mb-3 pb-3 border-bottom">
+                    <input
+                        class="form-check-input"
+                        type="checkbox"
+                        role="switch"
+                        id="id_is_open"
+                        name="is_open"
+                        {% if payment_info.is_open %}checked{% endif %}
+                    >
+                    <label class="form-check-label fw-semibold small" for="id_is_open">
+                        Shop is currently open for orders
+                    </label>
+                    <div class="form-text small">
+                        When switched off, students see a notice at the top of the site that the shop is closed while still being able to add items to their cart.
+                    </div>
+                </div>
                 <div class="mb-3">
                     <label for="id_card_or_account" class="form-label fw-semibold small">Card / Phone / Wallet Number</label>
                     <input
@@ -145,7 +169,7 @@
                     >{{ payment_info.instructions }}</textarea>
                 </div>
                 <div class="d-grid">
-                    <button type="submit" class="btn btn-primary w-100">Save Payment Info</button>
+                    <button type="submit" class="btn btn-primary w-100">Save Shop Settings</button>
                 </div>
             </form>
         </div>

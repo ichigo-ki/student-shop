@@ -113,14 +113,18 @@ def cancel_order(request, order_id):
 @owner_required
 @require_POST
 def update_payment_info(request):
-  """Updates the shopkeeper's QR image, card/account details, and payment instructions."""
+  """Updates the shopkeeper's open status, QR image, card/account details, and payment instructions."""
   payment_info = PaymentInfo.get_solo()
+  payment_info.is_open = request.POST.get('is_open') == 'on'
   payment_info.card_or_account = request.POST.get('card_or_account', '').strip()
   payment_info.instructions = request.POST.get('instructions', '').strip()
   if 'qr_image' in request.FILES:
     payment_info.qr_image = request.FILES['qr_image']
   payment_info.save()
-  messages.success(request, 'Updated shop payment details.')
+  status_label = 'Open' if payment_info.is_open else 'Closed'
+  messages.success(
+      request, f'Updated shop payment details (Shop is now {status_label}).'
+  )
   return redirect('shop:manage_products')
 
 

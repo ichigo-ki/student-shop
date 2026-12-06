@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/jpg" href="https://i.pinimg.com/736x/1a/87/58/1a8758065e4b3f2c667df9b690b4c586.jpg">
     <title>{% block title %}Student Shop{% endblock %}</title>
     <script>
         (function () {
@@ -150,16 +151,29 @@
     </style>
 </head>
 <body class="d-flex flex-column min-vh-100">
+    {% if not shop_is_open %}
+        <div class="alert alert-warning text-center rounded-0 border-0 mb-0 py-2 small" role="alert">
+            <strong>Shop is currently closed.</strong> Orders aren’t being processed right now, but you can still browse and add products to your cart for later.
+        </div>
+    {% endif %}
+
     {% block navbar %}
     <nav class="navbar navbar-expand-lg navbar-dark bg-dark shadow-sm">
         <div class="container">
-            <a class="navbar-brand fw-bold" href="{% url 'shop:product_list' %}">Student Shop</a>
+            <div class="d-flex align-items-center gap-2">
+                <a class="navbar-brand fw-bold me-0" href="{% url 'shop:product_list' %}">Student Shop</a>
+                {% if shop_is_open %}
+                    <span class="badge rounded-pill text-bg-success">Open</span>
+                {% else %}
+                    <span class="badge rounded-pill text-bg-secondary">Closed</span>
+                {% endif %}
+            </div>
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarContent" aria-controls="navbarContent" aria-expanded="false" aria-label="Toggle navigation">
                 <span class="navbar-toggler-icon"></span>
             </button>
 
             <div class="collapse navbar-collapse" id="navbarContent">
-                <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                <ul class="navbar-nav me-auto mb-2 mb-lg-0 ms-lg-3">
                     {% if user.is_staff %}
                         <li class="nav-item">
                             <a class="nav-link text-warning fw-semibold" href="{% url 'shop:manage_products' %}">Manage Shop</a>

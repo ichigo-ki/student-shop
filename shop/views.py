@@ -89,7 +89,7 @@ def cart_detail(request):
 def remove_from_cart(request, item_id):
     cart_service = CartService(request)
     try:
-        cart_service.remove_item(item_id)
+        cart_service.remove_item(product_id=item_id)
         messages.info(request, 'Item removed from your cart.')
     except ShopRuleError as exc:
         messages.error(request, str(exc))
@@ -128,7 +128,7 @@ def update_cart_quantity(request, item_id):
 
     service = CartService(request)
     try:
-        service.update_quantity(item_id=item_id, delta=delta)
+        service.update_quantity(product_id=item_id, delta=delta)
     except ShopRuleError as exc:
         messages.error(request, str(exc))
 

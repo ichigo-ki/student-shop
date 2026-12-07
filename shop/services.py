@@ -242,9 +242,19 @@ class CartService:
     cart[key] = new_qty
     self._save_raw_cart(cart)
 
-  def update_quantity(self, product_id: int, delta: int) -> None:
+  def update_quantity(
+      self,
+      product_id: int | None = None,
+      delta: int = 0,
+      *,
+      item_id: int | None = None,
+  ) -> None:
+    target_id = product_id if product_id is not None else item_id
+    if target_id is None:
+      raise ShopRuleError('Cart item not found.')
+
     cart = self._get_raw_cart()
-    key = str(product_id)
+    key = str(target_id)
     if key not in cart:
       raise ShopRuleError('Cart item not found.')
 
@@ -254,7 +264,7 @@ class CartService:
       self._save_raw_cart(cart)
       return
 
-    product = Product.objects.filter(pk=product_id).first()
+    product = Product.objects.filter(pk=target_id).first()
     if not product:
       del cart[key]
       self._save_raw_cart(cart)
@@ -264,9 +274,18 @@ class CartService:
     cart[key] = new_qty
     self._save_raw_cart(cart)
 
-  def remove_item(self, product_id: int) -> None:
+  def remove_item(
+      self,
+      product_id: int | None = None,
+      *,
+      item_id: int | None = None,
+  ) -> None:
+    target_id = product_id if product_id is not None else item_id
+    if target_id is None:
+      raise ShopRuleError('Cart item not found.')
+
     cart = self._get_raw_cart()
-    key = str(product_id)
+    key = str(target_id)
     if key not in cart:
       raise ShopRuleError('Cart item not found.')
     del cart[key]

@@ -6,16 +6,8 @@ from .models import Product
 
 
 class StudentRegistrationForm(UserCreationForm):
-  first_name = forms.CharField(
-      max_length=100,
-      required=True,
-      error_messages={'required': 'First name is required.'},
-  )
-  last_name = forms.CharField(
-      max_length=100,
-      required=True,
-      error_messages={'required': 'Last name is required.'},
-  )
+  first_name = forms.CharField(max_length=100, required=False)
+  last_name = forms.CharField(max_length=100, required=False)
 
   class Meta:
     model = User
@@ -25,8 +17,6 @@ class StudentRegistrationForm(UserCreationForm):
     super().__init__(*args, **kwargs)
     self.fields['username'].help_text = ''
     self.fields['username'].widget.attrs['placeholder'] = 'Enter your username'
-    self.fields['first_name'].widget.attrs['placeholder'] = 'Enter your first name'
-    self.fields['last_name'].widget.attrs['placeholder'] = 'Enter your last name'
     self.fields['password1'].help_text = ''
     self.fields['password2'].help_text = ''
 
@@ -44,18 +34,6 @@ class StudentRegistrationForm(UserCreationForm):
       )
 
     return username
-
-  def clean_first_name(self):
-    first_name = self.cleaned_data.get('first_name', '').strip()
-    if not first_name:
-      raise forms.ValidationError('First name is required.')
-    return first_name
-
-  def clean_last_name(self):
-    last_name = self.cleaned_data.get('last_name', '').strip()
-    if not last_name:
-      raise forms.ValidationError('Last name is required.')
-    return last_name
 
   def save(self, commit=True):
     user = super().save(commit=False)

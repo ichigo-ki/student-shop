@@ -1,3 +1,5 @@
+from abc import ABC, abstractmethod
+from decimal import Decimal, ROUND_HALF_UP
 import json
 import logging
 import re
@@ -5,8 +7,6 @@ import threading
 import time
 import urllib.parse
 import urllib.request
-from abc import ABC, abstractmethod
-from decimal import Decimal, ROUND_HALF_UP
 
 from django.contrib.auth.models import User
 from django.db import transaction
@@ -72,109 +72,7 @@ def send_telegram_order_alert(order_id: int) -> None:
       json.loads(resp.read().decode('utf-8'))
   except Exception:
     pass
-  chat_id = '5708137764'
 
-  order = (
-      Order.objects.select_related('buyer')
-      .prefetch_related('orderitem_set__product')
-      .filter(pk=order_id)
-      .first()
-  )
-  if not order:
-    return
-
-  item_lines = []
-  computed_subtotal = Decimal('0.00')
-  for item in order.orderitem_set.all():
-    title = item.product.title if item.product else f'Item #{item.product_id}'
-    unit_price = (
-        item.product.price
-        if item.product and item.product.price is not None
-        else Decimal('0.00')
-    )
-    line_total = unit_price * item.quantity
-    computed_subtotal += line_total
-    item_lines.append(f'• {title} x{item.quantity} ({line_total} KGS)')
-
-  strategy = PricingFactory.get_strategy(computed_subtotal)
-  final_total = strategy.calculate_total(computed_subtotal)
-  items_text = '\n'.join(item_lines) if item_lines else '• No items listed'
-  buyer_name = order.buyer.username if order.buyer else 'Unknown user'
-
-  message = (
-      f'🛒 New Pending Order #{order.id}\n'
-      f'Student: {buyer_name}\n'
-      f'Items:\n{items_text}\n'
-      f'Total: {final_total} KGS\n'
-      f'Action: Open https://ucashop.pythonanywhere.com/manage/ to confirm or cancel.'
-  )
-
-  url = f'https://api.telegram.org/bot{bot_token}/sendMessage'
-  payload = urllib.parse.urlencode(
-      {'chat_id': chat_id, 'text': message}
-  ).encode('utf-8')
-  req = urllib.request.Request(url, data=payload, method='POST')
-
-  last_err = None
-  for attempt in range(1, 4):
-    try:
-      with urllib.request.urlopen(req, timeout=15) as resp:
-        body = json.loads(resp.read().decode('utf-8'))
-      if body.get('ok'):
-        Order.objects.filter(pk=order_id, telegram_notified=False).update(
-            telegram_notified=True
-        )
-        return
-      last_err = RuntimeError(f'Telegram API returned ok=False: {body}')
-    except Exception as exc:
-      last_err = exc
-      if attempt < 3:
-        time.sleep(1)
-  logger.error(
-      "Failed to send Telegram order alert for order #%s after 3 attempts: %s",
-      order_id,
-      last_err,
-  )
-
-
-
-def retry_unsent_telegram_alerts(limit: int = 20) -> int:
-  """Retries Telegram alerts for pending orders not yet marked as notified."""
-  pending_ids = list(
-      Order.objects.filter(
-          status=Order.STATUS_PENDING_PAYMENT,
-          telegram_notified=False,
-      )
-      .order_by('id')
-      .values_list('id', flat=True)[:limit]
-  )
-  sent_count = 0
-  for oid in pending_ids:
-    send_telegram_order_alert(oid)
-    if Order.objects.filter(pk=oid, telegram_notified=True).exists():
-      sent_count += 1
-  return sent_count
-
-_LAST_TELEGRAM_RETRY_TS = 0.0
-_TELEGRAM_RETRY_LOCK = threading.Lock()
-
-
-def maybe_retry_unsent_telegram_alerts(cooldown_seconds: int = 120) -> None:
-  """Triggers a background retry at most once per cooldown window if unsent orders exist."""
-  global _LAST_TELEGRAM_RETRY_TS
-  now = time.monotonic()
-  with _TELEGRAM_RETRY_LOCK:
-    if now - _LAST_TELEGRAM_RETRY_TS < cooldown_seconds:
-      return
-    has_unsent = Order.objects.filter(
-        status=Order.STATUS_PENDING_PAYMENT,
-        telegram_notified=False,
-    ).exists()
-    if not has_unsent:
-      return
-    _LAST_TELEGRAM_RETRY_TS = now
-
-  retry_unsent_telegram_alerts(limit=3)
 
 class AccountService:
   """Handles profile and credential updates for students and staff."""
@@ -514,9 +412,7 @@ class CheckoutService:
       )
 
     cart_service.clear_cart()
-    order.status = Order.STATUS_PENDING_PAYMENT
-    order.is_completed = False
-    order.save(update_fields=['status', 'is_completed'])
+
     transaction.on_commit(
         lambda order_id=order.id: send_telegram_order_alert(order_id)
     )

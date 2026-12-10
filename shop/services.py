@@ -3,8 +3,6 @@ from decimal import Decimal, ROUND_HALF_UP
 import json
 import logging
 import re
-import threading
-import time
 import urllib.parse
 import urllib.request
 

@@ -74,6 +74,10 @@ def send_telegram_order_alert(order_id: int) -> None:
     pass
 
 
+def maybe_retry_unsent_telegram_alerts() -> None:
+  """Hook for retrying unsent Telegram order alerts during page requests."""
+  return None
+
 class AccountService:
   """Handles profile and credential updates for students and staff."""
 

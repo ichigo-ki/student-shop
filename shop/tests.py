@@ -297,15 +297,15 @@ class CartAndBusinessRuleTests(TestCase):
     self.client.post(reverse('shop:add_to_cart', args=[self.buldak.pk]))
     self.client.post(reverse('shop:add_to_cart', args=[self.buldak.pk]))
 
-    order = Order.objects.get(
-        buyer=self.student, status=Order.STATUS_CART, is_completed=False
-    )
-    self.assertEqual(order.get_cart_items_count, 2)
-    self.assertEqual(order.get_cart_total, Decimal('400.00'))
+    session_cart = self.client.session.get('cart', {})
+    self.assertEqual(session_cart.get(str(self.buldak.pk)), 2)
 
-    item = order.orderitem_set.first()
-    self.client.post(reverse('shop:remove_from_cart', args=[item.id]))
-    self.assertEqual(order.orderitem_set.count(), 0)
+    response = self.client.get(reverse('shop:cart_detail'))
+    self.assertEqual(response.status_code, 200)
+    self.assertContains(response, '400.00')
+
+    self.client.post(reverse('shop:remove_from_cart', args=[self.buldak.pk]))
+    self.assertEqual(self.client.session.get('cart', {}), {})
 
   def test_empty_cart_checkout_does_not_create_pending_order(self):
     response = self.client.post(reverse('shop:checkout'))
@@ -321,16 +321,17 @@ class CartAndBusinessRuleTests(TestCase):
     for _ in range(4):
       self.client.post(reverse('shop:add_to_cart', args=[self.buldak.pk]))
 
-    order = Order.objects.get(
-        buyer=self.student, status=Order.STATUS_CART, is_completed=False
-    )
-    self.assertEqual(order.get_cart_total, Decimal('760.00'))
+    cart_response = self.client.get(reverse('shop:cart_detail'))
+    self.assertContains(cart_response, '760.00')
 
     response = self.client.post(reverse('shop:checkout'))
     self.assertEqual(response.status_code, 200)
-    order.refresh_from_db()
-    self.assertEqual(order.status, Order.STATUS_PENDING_PAYMENT)
+
+    order = Order.objects.get(
+        buyer=self.student, status=Order.STATUS_PENDING_PAYMENT
+    )
     self.assertFalse(order.is_completed)
+    self.assertEqual(self.client.session.get('cart', {}), {})
 
 
 class OOPAndStockTests(TestCase):
@@ -364,12 +365,9 @@ class OOPAndStockTests(TestCase):
     for _ in range(3):  # 3 x 200 = 600 KGS (< 800 KGS)
       self.client.post(reverse('shop:add_to_cart', args=[self.item.pk]))
 
-    order = Order.objects.get(
-        buyer=self.student, status=Order.STATUS_CART, is_completed=False
-    )
-    self.assertEqual(order.get_subtotal, Decimal('600.00'))
-    self.assertEqual(order.get_discount_amount, Decimal('0.00'))
-    self.assertEqual(order.get_cart_total, Decimal('600.00'))
+    response = self.client.get(reverse('shop:cart_detail'))
+    self.assertEqual(response.status_code, 200)
+    self.assertContains(response, '600.00')
 
   def test_bulk_discount_and_stock_deduction_upon_payment_confirmation(self):
     for _ in range(2):  # 2 x 200 = 400 KGS; 5 initial stock -> 3 left after confirm
@@ -378,16 +376,14 @@ class OOPAndStockTests(TestCase):
       )
       self.assertEqual(response.status_code, 302)
 
-    order = Order.objects.get(
-        buyer=self.student, status=Order.STATUS_CART, is_completed=False
-    )
     checkout_response = self.client.post(reverse('shop:checkout'))
     self.assertEqual(checkout_response.status_code, 200)
 
+    order = Order.objects.get(
+        buyer=self.student, status=Order.STATUS_PENDING_PAYMENT
+    )
     # Stock must NOT drop yet at checkout
-    order.refresh_from_db()
     self.item.refresh_from_db()
-    self.assertEqual(order.status, Order.STATUS_PENDING_PAYMENT)
     self.assertFalse(order.is_completed)
     self.assertEqual(self.item.stock, 5)
 
@@ -409,20 +405,13 @@ class OOPAndStockTests(TestCase):
     for _ in range(6):  # stock is only 5
       self.client.post(reverse('shop:add_to_cart', args=[self.item.pk]))
 
-    order = Order.objects.get(
-        buyer=self.student, status=Order.STATUS_CART, is_completed=False
-    )
-    self.assertEqual(order.get_cart_items_count, 5)
+    self.assertEqual(self.client.session.get('cart', {}).get(str(self.item.pk)), 5)
 
   def test_cannot_add_out_of_stock_product(self):
     self.client.post(
         reverse('shop:add_to_cart', args=[self.out_of_stock_item.pk])
     )
-    self.assertFalse(
-        Order.objects.filter(
-            buyer=self.student, status=Order.STATUS_CART, is_completed=False
-        ).exists()
-    )
+    self.assertEqual(self.client.session.get('cart', {}), {})
 
   def test_cart_disables_increase_button_at_max_stock(self):
     for _ in range(5):  # stock is 5
@@ -465,15 +454,14 @@ class OOPAndStockTests(TestCase):
         'This username is already taken, so enter another one.',
     )
 
-
   def test_shopkeeper_can_cancel_pending_order_without_deducting_stock(self):
     for _ in range(2):  # 2 x 200 = 400 KGS; stock is 5
       self.client.post(reverse('shop:add_to_cart', args=[self.item.pk]))
 
-    order = Order.objects.get(
-        buyer=self.student, status=Order.STATUS_CART, is_completed=False
-    )
     self.client.post(reverse('shop:checkout'))
+    order = Order.objects.get(
+        buyer=self.student, status=Order.STATUS_PENDING_PAYMENT
+    )
 
     self.client.logout()
     self.client.login(username='oop_owner', password='OwnerPassword123!')

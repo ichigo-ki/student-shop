@@ -22,7 +22,7 @@ class ShopRuleError(Exception):
 def send_telegram_order_alert(order_id: int) -> None:
   """Sends a Telegram notification to the shopkeeper when a pending order is submitted."""
   bot_token = '9177096289:AAFv6dlu-k523dWPZk6bDwQ_JR4Yl2rZtd4'
-  chat_id = '5708137764'
+  chat_id = '5605089773'
   order = (
       Order.objects.select_related('buyer')
       .prefetch_related('orderitem_set__product')
@@ -56,7 +56,7 @@ def send_telegram_order_alert(order_id: int) -> None:
       f'Student: {buyer_name}\n'
       f'Items:\n{items_text}\n'
       f'Total: {final_total} KGS\n'
-      f'Action: Open /manage/ to confirm or cancel.'
+      f'Action: Open https://ucashop.pythonanywhere.com/manage to confirm or cancel.'
   )
 
   url = f'https://api.telegram.org/bot{bot_token}/sendMessage'

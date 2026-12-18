@@ -15,14 +15,14 @@
     </ol>
 </nav>
 
-<div class="card border-0 shadow-sm overflow-hidden">
+<div class="card border-0 shadow-sm overflow-hidden js-product-detail">
     <div class="row g-0">
         <!-- Product Image Column -->
         <div class="col-md-6 bg-secondary-subtle d-flex align-items-center justify-content-center" style="min-height: 360px;">
             {% if product.image %}
-                <img src="{{ product.image.url }}" class="img-fluid w-100 h-100" alt="{{ product.title }}" style="max-height: 450px; object-fit: cover;">
+                <img src="{{ product.image.url }}" class="img-fluid w-100 h-100 js-detail-img" alt="{{ product.title }}" style="max-height: 450px; object-fit: cover;">
             {% else %}
-                <span class="text-secondary">No Image Available</span>
+                <span class="text-secondary js-detail-img">No Image Available</span>
             {% endif %}
         </div>
 
@@ -58,7 +58,9 @@
 
             <div class="d-grid gap-2 mt-auto">
                 {% if product.stock > 0 %}
-                    <a href="{% url 'shop:add_to_cart' product.pk %}" class="btn btn-primary btn-lg">Add to Cart</a>
+                    <a href="{% url 'shop:add_to_cart' product.pk %}"
+                       class="btn btn-primary btn-lg js-add-to-cart"
+                       data-product-title="{{ product.title }}">Add to Cart</a>
                 {% else %}
                     <button type="button" class="btn btn-secondary btn-lg" disabled>Sold Out</button>
                 {% endif %}

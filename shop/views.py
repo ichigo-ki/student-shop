@@ -15,7 +15,7 @@ from .services import (
     ShopRuleError,
     maybe_retry_unsent_telegram_alerts,
 )
-
+from django.http import JsonResponse
 
 def welcome(request):
     maybe_retry_unsent_telegram_alerts()
@@ -66,11 +66,27 @@ def product_detail(request, pk):
 def add_to_cart(request, pk):
     product = get_object_or_404(Product, pk=pk)
     cart_service = CartService(request)
+    is_ajax = (
+        request.headers.get('x-requested-with') == 'XMLHttpRequest'
+        or 'application/json' in request.headers.get('accept', '')
+    )
+
     try:
         cart_service.add_product(product, quantity=1)
+        summary = cart_service.get_cart_summary()
+        cart_count = sum(item.get('quantity', 0) for item in summary.get('items', []))
+        if is_ajax:
+            return JsonResponse({
+                'ok': True,
+                'message': f'Added "{product.title}" to your cart.',
+                'cart_count': cart_count,
+            })
         messages.success(request, f'Added "{product.title}" to your cart.')
     except ShopRuleError as exc:
+        if is_ajax:
+            return JsonResponse({'ok': False, 'error': str(exc)}, status=400)
         messages.error(request, str(exc))
+
     return redirect('shop:cart_detail')
 
 

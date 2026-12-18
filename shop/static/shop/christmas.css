@@ -1,0 +1,98 @@
+/* Canvas snowfall overlay */
+#snow-canvas {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100vw;
+    height: 100vh;
+    margin: 0;
+    padding: 0;
+    pointer-events: none;
+    z-index: 1040;
+    display: none;
+}
+
+html[data-christmas="on"] #snow-canvas {
+    display: block;
+}
+
+/* Midnight winter palette (keeps Dark/Light independent) */
+html[data-christmas="on"][data-theme="dark"] {
+    --bg-page: #0a192f;
+    --bg-surface: #112642;
+    --bg-subtle: #183459;
+    --bg-placeholder: #20426e;
+    --text-main: #f0f6fc;
+    --text-muted: #bdd0e6;
+    --border-color: #2f588a;
+}
+
+html[data-christmas="on"][data-theme="light"] {
+    --bg-page: #e9f2fb;
+    --bg-surface: #ffffff;
+    --bg-subtle: #dce9f7;
+    --bg-placeholder: #cce0f4;
+    --text-main: #10243e;
+    --text-muted: #466182;
+    --border-color: #b7cfe9;
+}
+
+/* Force page/main surfaces over base.html dark !important rules */
+html[data-christmas="on"],
+html[data-christmas="on"] body,
+html[data-christmas="on"] main {
+    background-color: var(--bg-page) !important;
+    color: var(--text-main) !important;
+}
+
+html[data-christmas="on"][data-theme="dark"] .card,
+html[data-christmas="on"][data-theme="dark"] .bg-white,
+html[data-christmas="on"][data-theme="dark"] .modal-content {
+    background-color: var(--bg-surface) !important;
+    color: var(--text-main) !important;
+    border-color: var(--border-color) !important;
+}
+
+html[data-christmas="on"][data-theme="dark"] .bg-light,
+html[data-christmas="on"][data-theme="dark"] .table-light,
+html[data-christmas="on"][data-theme="dark"] .card-header.bg-white,
+html[data-christmas="on"][data-theme="dark"] .card-footer.bg-white {
+    background-color: var(--bg-subtle) !important;
+    color: var(--text-main) !important;
+    border-color: var(--border-color) !important;
+}
+
+/* Subtle winter accents on navbar, footer, cards, and active menu items */
+html[data-christmas="on"] .navbar.bg-dark {
+    background: linear-gradient(90deg, #0b233a 0%, #123347 55%, #0d2b2b 100%) !important;
+    border-bottom: 1px solid rgba(245, 196, 105, 0.42);
+}
+
+html[data-christmas="on"] footer.bg-dark {
+    background: linear-gradient(90deg, #0b233a 0%, #0d2b2b 100%) !important;
+    border-top: 1px solid rgba(245, 196, 105, 0.32);
+}
+
+html[data-christmas="on"] .card {
+    border-color: var(--border-color) !important;
+    box-shadow: 0 8px 24px rgba(3, 12, 26, 0.35);
+}
+
+html[data-christmas="on"] .btn-primary {
+    background-color: #1b6b4f;
+    border-color: #258764;
+}
+
+html[data-christmas="on"] .btn-primary:hover,
+html[data-christmas="on"] .btn-primary:focus {
+    background-color: #15563f;
+    border-color: #1e6f52;
+}
+
+html[data-christmas="on"] .dropdown-menu .dropdown-item.active,
+html[data-christmas="on"] .dropdown-menu .dropdown-item:active {
+    background-color: #1b6b4f;
+    color: #ffffff;
+}

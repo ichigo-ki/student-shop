@@ -64,12 +64,12 @@
 <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 g-4">
     {% for product in products %}
     <div class="col">
-        <div class="card h-100 shadow-sm border-0">
+        <div class="card h-100 shadow-sm border-0 js-product-card">
             {% if product.image %}
-            <img src="{{ product.image.url }}" class="card-img-top" alt="{{ product.title }}"
+            <img src="{{ product.image.url }}" class="card-img-top js-product-img" alt="{{ product.title }}"
                 style="height: 200px; object-fit: cover;">
             {% else %}
-            <div class="bg-secondary-subtle text-secondary d-flex align-items-center justify-content-center"
+            <div class="bg-secondary-subtle text-secondary d-flex align-items-center justify-content-center js-product-img"
                 style="height: 200px;">
                 <span class="small">No Image</span>
             </div>
@@ -95,7 +95,9 @@
                     <a href="{% url 'shop:product_detail' product.pk %}"
                         class="btn btn-outline-primary btn-sm flex-grow-1">Details</a>
                     {% if product.is_in_stock %}
-                    <a href="{% url 'shop:add_to_cart' product.pk %}" class="btn btn-primary btn-sm flex-grow-1">Add to Cart</a>
+                    <a href="{% url 'shop:add_to_cart' product.pk %}"
+                        class="btn btn-primary btn-sm flex-grow-1 js-add-to-cart"
+                        data-product-title="{{ product.title }}">Add to Cart</a>
                     {% else %}
                     <button type="button" class="btn btn-secondary btn-sm flex-grow-1" disabled>Sold Out</button>
                     {% endif %}
@@ -112,4 +114,156 @@
     <a href="{% url 'shop:product_list' %}" class="btn btn-primary btn-sm">View All Products</a>
 </div>
 {% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    function getCookie(name) {
+        const match = document.cookie.match(new RegExp('(^| )' + name + '=([^;]+)'));
+        return match ? decodeURIComponent(match[2]) : '';
+    }
+
+    function showToast(message, variant) {
+        const container = document.getElementById('shop-toast-container');
+        if (!container) return;
+        const tone = variant === 'error' ? 'text-bg-danger' : 'text-bg-dark';
+        const el = document.createElement('div');
+        el.className = 'toast align-items-center ' + tone + ' border-0 show mb-2';
+        el.setAttribute('role', 'status');
+        el.innerHTML =
+            '<div class="d-flex">' +
+            '<div class="toast-body small">' + message + '</div>' +
+            '<button type="button" class="btn-close btn-close-white me-2 m-auto" aria-label="Close"></button>' +
+            '</div>';
+        el.querySelector('.btn-close').addEventListener('click', function () {
+            el.remove();
+        });
+        container.appendChild(el);
+        window.setTimeout(function () {
+            el.remove();
+        }, 2600);
+    }
+
+    function flyToCart(sourceEl, title) {
+        const cartLink = document.getElementById('navbar-cart-link');
+        if (!cartLink || !sourceEl) return;
+
+        const srcRect = sourceEl.getBoundingClientRect();
+        const dstRect = cartLink.getBoundingClientRect();
+
+        const clone = document.createElement('div');
+        clone.className = 'fly-cart-clone d-flex align-items-center justify-content-center bg-primary text-white fw-bold small';
+        clone.style.left = srcRect.left + 'px';
+        clone.style.top = srcRect.top + 'px';
+        clone.style.width = Math.min(srcRect.width, 96) + 'px';
+        clone.style.height = Math.min(srcRect.height, 72) + 'px';
+
+        const img = sourceEl.tagName === 'IMG' ? sourceEl : null;
+        if (img && img.src) {
+            const pic = document.createElement('img');
+            pic.src = img.src;
+            pic.alt = title || '';
+            pic.style.width = '100%';
+            pic.style.height = '100%';
+            pic.style.objectFit = 'cover';
+            pic.style.borderRadius = '0.5rem';
+            clone.appendChild(pic);
+        } else {
+            clone.textContent = '+1';
+        }
+
+        document.body.appendChild(clone);
+
+        const dx = dstRect.left + dstRect.width / 2 - (srcRect.left + Math.min(srcRect.width, 96) / 2);
+        const dy = dstRect.top + dstRect.height / 2 - (srcRect.top + Math.min(srcRect.height, 72) / 2);
+
+        requestAnimationFrame(function () {
+            clone.style.transform = 'translate(' + dx + 'px, ' + dy + 'px) scale(0.2)';
+            clone.style.opacity = '0.15';
+        });
+
+        window.setTimeout(function () {
+            clone.remove();
+            cartLink.classList.remove('cart-bump');
+            void cartLink.offsetWidth;
+            cartLink.classList.add('cart-bump');
+        }, 680);
+    }
+
+    function setCartCount(count) {
+        const countEl = document.getElementById('navbar-cart-count');
+        if (!countEl) return;
+        if (typeof count === 'number' && !Number.isNaN(count)) {
+            countEl.textContent = count > 0 ? '(' + count + ')' : '';
+            return;
+        }
+        const match = (countEl.textContent || '').match(/\d+/);
+        const next = match ? parseInt(match[0], 10) + 1 : 1;
+        countEl.textContent = '(' + next + ')';
+    }
+
+    document.querySelectorAll('.js-add-to-cart').forEach(function (link) {
+        link.addEventListener('click', function (e) {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+            e.preventDefault();
+
+            const url = link.getAttribute('href');
+            const title = link.getAttribute('data-product-title') || 'Item';
+            const card = link.closest('.js-product-card');
+            const img = card ? card.querySelector('.js-product-img') : null;
+
+            const csrftoken = getCookie('csrftoken');
+            const headers = {
+                'X-CSRFToken': csrftoken,
+                'X-Requested-With': 'XMLHttpRequest',
+                'Accept': 'application/json'
+            };
+
+            fetch(url, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: headers
+            })
+                .then(function (res) {
+                    if (res.status === 405) {
+                        return fetch(url, {
+                            method: 'GET',
+                            credentials: 'same-origin',
+                            headers: {
+                                'X-Requested-With': 'XMLHttpRequest',
+                                'Accept': 'application/json'
+                            }
+                        });
+                    }
+                    return res;
+                })
+                .then(function (res) {
+                    const contentType = res.headers.get('content-type') || '';
+                    if (!contentType.includes('application/json')) {
+                        throw new Error('Non-JSON response');
+                    }
+                    return res.json().then(function (data) {
+                        return { ok: res.ok && data.ok !== false, data: data };
+                    });
+                })
+                .then(function (result) {
+                    if (!result.ok) {
+                        showToast(result.data.error || 'Could not add item to cart.', 'error');
+                        return;
+                    }
+                    flyToCart(img || link, title);
+                    setCartCount(result.data.cart_count);
+                    window.dispatchEvent(new CustomEvent('student-shop:cart-updated', {
+                        detail: { count: result.data.cart_count, title: title }
+                    }));
+                    showToast(result.data.message || ('Added ' + title + ' to cart.'));
+                })
+                .catch(function () {
+                    window.location.href = url;
+                });
+        });
+    });
+})();
+</script>
 {% endblock %}

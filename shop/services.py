@@ -21,8 +21,8 @@ class ShopRuleError(Exception):
 
 def send_telegram_order_alert(order_id: int) -> None:
   """Sends a Telegram notification to the shopkeeper when a pending order is submitted."""
-  bot_token = '9177096289:AAFv6dlu-k523dWPZk6bDwQ_JR4Yl2rZtd4'
-  chat_id = '5605089773'
+  bot_token = '9109383732:AAF7syin2-DnRHn9DJt35U4j2n1bKOd9E0E'
+  chat_id = '5708137764'
   order = (
       Order.objects.select_related('buyer')
       .prefetch_related('orderitem_set__product')

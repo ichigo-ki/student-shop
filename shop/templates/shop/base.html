@@ -100,7 +100,7 @@
             object-fit: cover;
             border-radius: 0.5rem;
             box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
-            transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.65s ease;
+            transition: transform 1.15s cubic-bezier(0.22, 1, 0.36, 1), opacity 1.15s ease;
         }
 
         .cart-bump {
@@ -450,27 +450,36 @@
                 }, 2600);
             }
 
-            function flyToCart(sourceEl, title) {
+            function flyToCart(buttonEl, imageEl, title) {
                 const cartLink = document.getElementById('navbar-cart-link');
-                if (!cartLink || !sourceEl) return;
+                if (!cartLink || !buttonEl) return;
 
-                const srcRect = sourceEl.getBoundingClientRect();
+                const btnRect = buttonEl.getBoundingClientRect();
                 const dstRect = cartLink.getBoundingClientRect();
-                if (!srcRect.width && !srcRect.height) return;
+                if (!btnRect.width && !btnRect.height) return;
 
-                const boxW = Math.min(srcRect.width || 96, 96);
-                const boxH = Math.min(srcRect.height || 72, 72);
+                const boxSize = 56;
+                const startLeft = btnRect.left + btnRect.width / 2 - boxSize / 2;
+                const startTop = btnRect.top + btnRect.height / 2 - boxSize / 2;
 
                 const clone = document.createElement('div');
                 clone.className = 'fly-cart-clone d-flex align-items-center justify-content-center bg-primary text-white fw-bold small';
-                clone.style.left = srcRect.left + 'px';
-                clone.style.top = srcRect.top + 'px';
-                clone.style.width = boxW + 'px';
-                clone.style.height = boxH + 'px';
+                clone.style.position = 'fixed';
+                clone.style.zIndex = '9999';
+                clone.style.pointerEvents = 'none';
+                clone.style.borderRadius = '0.5rem';
+                clone.style.left = startLeft + 'px';
+                clone.style.top = startTop + 'px';
+                clone.style.width = boxSize + 'px';
+                clone.style.height = boxSize + 'px';
                 clone.style.transform = 'translate(0px, 0px) scale(1)';
                 clone.style.opacity = '1';
+                clone.style.transition = 'transform 1.5s cubic-bezier(0.22, 1, 0.36, 1), opacity 1.5s ease';
 
-                const img = sourceEl.tagName === 'IMG' ? sourceEl : sourceEl.querySelector('img');
+                const img = imageEl && imageEl.tagName === 'IMG'
+                    ? imageEl
+                    : (imageEl ? imageEl.querySelector('img') : null);
+
                 if (img && img.src) {
                     const pic = document.createElement('img');
                     pic.src = img.src;
@@ -487,8 +496,8 @@
                 document.body.appendChild(clone);
                 void clone.offsetWidth;
 
-                const dx = dstRect.left + dstRect.width / 2 - (srcRect.left + boxW / 2);
-                const dy = dstRect.top + dstRect.height / 2 - (srcRect.top + boxH / 2);
+                const dx = dstRect.left + dstRect.width / 2 - (startLeft + boxSize / 2);
+                const dy = dstRect.top + dstRect.height / 2 - (startTop + boxSize / 2);
 
                 requestAnimationFrame(function () {
                     requestAnimationFrame(function () {
@@ -502,7 +511,7 @@
                     cartLink.classList.remove('cart-bump');
                     void cartLink.offsetWidth;
                     cartLink.classList.add('cart-bump');
-                }, 700);
+                }, 1530);
             }
 
             function setCartCount(count) {
@@ -574,7 +583,7 @@
                             showToast(result.data.error || 'Could not add item to cart.', 'error');
                             return;
                         }
-                        flyToCart(img || link, title);
+                        flyToCart(link, img, title);
                         setCartCount(result.data.cart_count);
                         window.dispatchEvent(new CustomEvent('student-shop:cart-updated', {
                             detail: { count: result.data.cart_count, title: title }

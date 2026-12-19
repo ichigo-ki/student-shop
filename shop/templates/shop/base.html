@@ -261,6 +261,32 @@
                 </form>
 
                 <div class="d-flex align-items-center gap-3 flex-wrap">
+                    {% if user.is_authenticated %}
+                        <div class="dropdown">
+                            <button
+                                type="button"
+                                id="account-menu-btn"
+                                class="btn btn-link shop-nav-link btn-sm dropdown-toggle px-1 d-inline-flex align-items-center gap-1"
+                                data-bs-toggle="dropdown"
+                                aria-expanded="false"
+                            >
+                                <span aria-hidden="true">&#128100;</span>
+                                <span>Account</span>
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end shadow" aria-labelledby="account-menu-btn">
+                                <li class="dropdown-header small">{{ user.username }}</li>
+                                <li><a class="dropdown-item" href="{% url 'shop:order_history' %}">My Orders</a></li>
+                                <li><a class="dropdown-item" href="{% url 'shop:account_settings' %}">Account Settings</a></li>
+                            </ul>
+                        </div>
+                    {% endif %}
+
+                    <a id="navbar-cart-link" class="shop-nav-link small d-inline-flex align-items-center gap-1" href="{% url 'shop:cart_detail' %}">
+                        <span aria-hidden="true">&#128722;</span>
+                        <span>Cart</span>
+                        <span id="navbar-cart-count">{% if cart_count %}({{ cart_count }}){% endif %}</span>
+                    </a>
+
                     <div class="dropdown">
                         <button
                             type="button"
@@ -312,31 +338,7 @@
                         </ul>
                     </div>
 
-                    <a id="navbar-cart-link" class="shop-nav-link small d-inline-flex align-items-center gap-1" href="{% url 'shop:cart_detail' %}">
-                        <span aria-hidden="true">&#128722;</span>
-                        <span>Cart</span>
-                        <span id="navbar-cart-count">{% if cart_count %}({{ cart_count }}){% endif %}</span>
-                    </a>
-
                     {% if user.is_authenticated %}
-                        <div class="dropdown">
-                            <button
-                                type="button"
-                                id="account-menu-btn"
-                                class="btn btn-link shop-nav-link btn-sm dropdown-toggle px-1 d-inline-flex align-items-center gap-1"
-                                data-bs-toggle="dropdown"
-                                aria-expanded="false"
-                            >
-                                <span aria-hidden="true">&#128100;</span>
-                                <span>Account</span>
-                            </button>
-                            <ul class="dropdown-menu dropdown-menu-end shadow" aria-labelledby="account-menu-btn">
-                                <li class="dropdown-header small">{{ user.username }}</li>
-                                <li><a class="dropdown-item" href="{% url 'shop:order_history' %}">My Orders</a></li>
-                                <li><a class="dropdown-item" href="{% url 'shop:account_settings' %}">Account Settings</a></li>
-                            </ul>
-                        </div>
-
                         <form method="post" action="{% url 'shop:logout' %}" class="d-inline m-0">
                             {% csrf_token %}
                             <button type="submit" class="btn btn-link shop-nav-link btn-sm px-1">Logout</button>

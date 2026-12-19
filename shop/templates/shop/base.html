@@ -261,6 +261,13 @@
                 </form>
 
                 <div class="d-flex align-items-center gap-3 flex-wrap">
+
+                    <a id="navbar-cart-link" class="shop-nav-link small d-inline-flex align-items-center gap-1" href="{% url 'shop:cart_detail' %}">
+                        <span aria-hidden="true">&#128722;</span>
+                        <span>Cart</span>
+                        <span id="navbar-cart-count">{% if cart_count %}({{ cart_count }}){% endif %}</span>
+                    </a>
+
                     {% if user.is_authenticated %}
                         <div class="dropdown">
                             <button
@@ -280,12 +287,6 @@
                             </ul>
                         </div>
                     {% endif %}
-
-                    <a id="navbar-cart-link" class="shop-nav-link small d-inline-flex align-items-center gap-1" href="{% url 'shop:cart_detail' %}">
-                        <span aria-hidden="true">&#128722;</span>
-                        <span>Cart</span>
-                        <span id="navbar-cart-count">{% if cart_count %}({{ cart_count }}){% endif %}</span>
-                    </a>
 
                     <div class="dropdown">
                         <button

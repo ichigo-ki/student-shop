@@ -2,6 +2,8 @@ from django.contrib import messages
 from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import SetPasswordForm
+from django.db import transaction
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 from .models import Category, PaymentInfo, Product
@@ -15,7 +17,7 @@ from .services import (
     ShopRuleError,
     maybe_retry_unsent_telegram_alerts,
 )
-from django.http import JsonResponse
+
 
 def welcome(request):
     maybe_retry_unsent_telegram_alerts()
@@ -197,3 +199,48 @@ def account_settings(request):
             'password_form': password_form,
         },
     )
+
+
+@login_required
+@require_POST
+def bulk_update_stock(request):
+    selected_ids = request.POST.getlist('selected_ids')
+    if not selected_ids:
+        messages.warning(request, 'Select at least one product before saving.')
+        return redirect('shop:manage_products')
+
+    updated_count = 0
+    unchanged_count = 0
+    errors = []
+
+    with transaction.atomic():
+        for raw_id in selected_ids:
+            try:
+                product_id = int(raw_id)
+                new_stock = int(request.POST.get(f'stock_{product_id}', ''))
+                if new_stock < 0:
+                    raise ValueError('negative')
+            except (TypeError, ValueError):
+                errors.append(f'Invalid stock value for product #{raw_id}.')
+                continue
+
+            product = Product.objects.filter(pk=product_id).first()
+            if not product:
+                continue
+
+            if product.stock == new_stock:
+                unchanged_count += 1
+                continue
+
+            product.stock = new_stock
+            product.save(update_fields=['stock'])
+            updated_count += 1
+
+    if errors:
+        messages.error(request, ' '.join(errors))
+    if updated_count:
+        messages.success(request, f'Updated stock for {updated_count} product(s).')
+    elif not errors:
+        messages.info(request, 'No stock changes detected on the selected product(s).')
+
+    return redirect('shop:manage_products')

@@ -34,6 +34,11 @@ urlpatterns = [
     path('logout/', auth_views.StudentLogoutView.as_view(), name='logout'),
     path('manage/', auth_views.manage_products, name='manage_products'),
     path(
+        'manage/stock/bulk/',
+        views.bulk_update_stock,
+        name='bulk_update_stock',
+    ),
+    path(
         'manage/stock/<int:pk>/',
         auth_views.update_product_stock,
         name='update_product_stock',

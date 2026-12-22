@@ -180,81 +180,112 @@
     <!-- Right Column: Current Inventory Table -->
     <div class="col-lg-7">
         <div class="card border-0 shadow-sm">
-            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-                <h2 class="h5 fw-bold mb-0">Current Inventory</h2>
-                <span class="badge bg-secondary-subtle text-dark">{{ products|length }} items</span>
+            <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div class="d-flex align-items-center gap-2">
+                    <h2 class="h5 fw-bold mb-0">Current Inventory</h2>
+                    <span class="badge bg-secondary-subtle text-dark">{{ products|length }} items</span>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <button type="button" id="toggleSelectBtn" class="btn btn-outline-primary btn-sm">Select</button>
+                    <button type="submit" form="bulkStockForm" id="saveSelectedTopBtn" class="btn btn-success btn-sm d-none" disabled>
+                        Save Selected
+                    </button>
+                </div>
             </div>
 
             {% if products %}
-                <div class="table-responsive">
-                    <table class="table align-middle mb-0">
-                        <thead class="table-light">
-                            <tr>
-                                <th scope="col">Product</th>
-                                <th scope="col">Category</th>
-                                <th scope="col" class="text-end">Price</th>
-                                <th scope="col" class="text-center">Stock</th>
-                                <th scope="col" class="text-end">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for product in products %}
+                <form method="post" action="{% url 'shop:bulk_update_stock' %}" id="bulkStockForm">
+                    {% csrf_token %}
+                    <div class="table-responsive">
+                        <table class="table align-middle mb-0">
+                            <thead class="table-light">
                                 <tr>
-                                    <td>
-                                        <div class="d-flex align-items-center gap-2">
-                                            {% if product.image %}
-                                                <img src="{{ product.image.url }}" alt="{{ product.title }}" class="rounded" style="width: 44px; height: 44px; object-fit: cover;">
-                                            {% else %}
-                                                <div class="bg-secondary-subtle text-secondary rounded d-flex align-items-center justify-content-center small" style="width: 44px; height: 44px;">
-                                                    &mdash;
-                                                </div>
-                                            {% endif %}
-                                            <div>
-                                                <a href="{% url 'shop:product_detail' product.pk %}" class="fw-semibold text-decoration-none text-dark d-block">
-                                                    {{ product.title }}
-                                                </a>
-                                                {% if product.stock == 0 %}
-                                                    <span class="badge bg-danger">Out of stock</span>
+                                    <th scope="col" class="js-select-col d-none" style="width: 36px;"></th>
+                                    <th scope="col">Product</th>
+                                    <th scope="col">Category</th>
+                                    <th scope="col" class="text-end">Price</th>
+                                    <th scope="col" class="text-center">Stock</th>
+                                    <th scope="col" class="text-end">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for product in products %}
+                                    <tr>
+                                        <td class="js-select-col d-none">
+                                            <input
+                                                type="checkbox"
+                                                name="selected_ids"
+                                                value="{{ product.pk }}"
+                                                aria-label="Select {{ product.title }} for stock update"
+                                                class="form-check-input js-stock-checkbox m-0"
+                                            >
+                                        </td>
+                                        <td>
+                                            <div class="d-flex align-items-center gap-2">
+                                                {% if product.image %}
+                                                    <img src="{{ product.image.url }}" alt="{{ product.title }}" class="rounded" style="width: 44px; height: 44px; object-fit: cover;">
+                                                {% else %}
+                                                    <div class="bg-secondary-subtle text-secondary rounded d-flex align-items-center justify-content-center small" style="width: 44px; height: 44px;">
+                                                        &mdash;
+                                                    </div>
                                                 {% endif %}
+                                                <div>
+                                                    <a href="{% url 'shop:product_detail' product.pk %}" class="fw-semibold text-decoration-none text-dark d-block">
+                                                        {{ product.title }}
+                                                    </a>
+                                                    {% if product.stock == 0 %}
+                                                        <span class="badge bg-danger">Out of stock</span>
+                                                    {% endif %}
+                                                </div>
                                             </div>
-                                        </div>
-                                    </td>
-                                    <td>
-                                        {% if product.category %}
-                                            <span class="badge bg-light text-dark border">{{ product.category.name }}</span>
-                                        {% else %}
-                                            <span class="text-muted small">&mdash;</span>
-                                        {% endif %}
-                                    </td>
-                                    <td class="text-end fw-semibold text-success text-nowrap">{{ product.price }} KGS</td>
-                                    <td class="text-center">
-                                        <form method="post" action="{% url 'shop:update_product_stock' product.pk %}" class="d-inline-flex align-items-center justify-content-center gap-1 m-0">
-                                            {% csrf_token %}
+                                        </td>
+                                        <td>
+                                            {% if product.category %}
+                                                <span class="badge bg-light text-dark border">{{ product.category.name }}</span>
+                                            {% else %}
+                                                <span class="text-muted small">&mdash;</span>
+                                            {% endif %}
+                                        </td>
+                                        <td class="text-end fw-semibold text-success text-nowrap">{{ product.price }} KGS</td>
+                                        <td class="text-center">
                                             <input
                                                 type="number"
-                                                name="stock"
+                                                name="stock_{{ product.pk }}"
                                                 value="{{ product.stock }}"
                                                 min="0"
                                                 aria-label="Stock for {{ product.title }}"
-                                                class="form-control form-control-sm text-center"
-                                                style="width: 72px;"
+                                                class="form-control form-control-sm text-center mx-auto"
+                                                style="width: 78px;"
                                                 required
                                             >
-                                            <button type="submit" class="btn btn-outline-success btn-sm">Save</button>
-                                        </form>
-                                    </td>
-                                    <td class="text-end text-nowrap">
-                                        <a href="{% url 'shop:edit_product' product.pk %}" class="btn btn-outline-primary btn-sm">Edit</a>
-                                        <form method="post" action="{% url 'shop:delete_product' product.pk %}" class="d-inline m-0" onsubmit="return confirm('Delete {{ product.title }}?');">
-                                            {% csrf_token %}
-                                            <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
-                                        </form>
-                                    </td>
-                                </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
+                                        </td>
+                                        <td class="text-end text-nowrap">
+                                            <a href="{% url 'shop:edit_product' product.pk %}" class="btn btn-outline-primary btn-sm">Edit</a>
+                                            <form id="deleteProductForm-{{ product.pk }}" method="post" action="{% url 'shop:delete_product' product.pk %}" class="d-none">
+                                                {% csrf_token %}
+                                            </form>
+                                            <button
+                                                type="submit"
+                                                form="deleteProductForm-{{ product.pk }}"
+                                                class="btn btn-outline-danger btn-sm"
+                                                onclick="return confirm('Delete {{ product.title|escapejs }}?');"
+                                            >
+                                                Delete
+                                            </button>
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div id="bulkStockBottomBar" class="card-footer bg-white d-none justify-content-between align-items-center py-3">
+                        <span id="selectedCountLabel" class="small text-muted">0 selected</span>
+                        <button type="submit" id="saveSelectedBottomBtn" class="btn btn-success btn-sm" disabled>
+                            Save Selected
+                        </button>
+                    </div>
+                </form>
             {% else %}
                 <div class="card-body text-center py-5">
                     <p class="text-muted mb-0">No products yet. Use the form on the left to add your first snack or drink.</p>
@@ -263,4 +294,73 @@
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    const toggleBtn = document.getElementById('toggleSelectBtn');
+    const saveTop = document.getElementById('saveSelectedTopBtn');
+    const saveBottom = document.getElementById('saveSelectedBottomBtn');
+    const bottomBar = document.getElementById('bulkStockBottomBar');
+    const countLabel = document.getElementById('selectedCountLabel');
+    const form = document.getElementById('bulkStockForm');
+    if (!toggleBtn || !form) return;
+
+    let selecting = false;
+
+    function syncSelectionUI() {
+        const checkboxes = Array.from(form.querySelectorAll('.js-stock-checkbox'));
+        const checkedCount = checkboxes.filter(function (cb) { return cb.checked; }).length;
+
+        form.querySelectorAll('.js-select-col').forEach(function (el) {
+            el.classList.toggle('d-none', !selecting);
+        });
+
+        toggleBtn.textContent = selecting ? 'Cancel' : 'Select';
+        toggleBtn.classList.toggle('btn-outline-primary', !selecting);
+        toggleBtn.classList.toggle('btn-outline-secondary', selecting);
+
+        if (saveTop) {
+            saveTop.classList.toggle('d-none', !selecting);
+            saveTop.disabled = checkedCount === 0;
+        }
+        if (saveBottom) {
+            saveBottom.disabled = checkedCount === 0;
+        }
+        if (bottomBar) {
+            bottomBar.classList.toggle('d-none', !selecting);
+            bottomBar.classList.toggle('d-flex', selecting);
+        }
+        if (countLabel) {
+            countLabel.textContent = checkedCount + ' selected';
+        }
+    }
+
+    toggleBtn.addEventListener('click', function () {
+        selecting = !selecting;
+        if (!selecting) {
+            form.querySelectorAll('.js-stock-checkbox').forEach(function (cb) {
+                cb.checked = false;
+            });
+        }
+        syncSelectionUI();
+    });
+
+    form.addEventListener('change', function (e) {
+        if (e.target.classList.contains('js-stock-checkbox')) {
+            syncSelectionUI();
+        }
+    });
+
+    form.addEventListener('submit', function (e) {
+        const anyChecked = Array.from(form.querySelectorAll('.js-stock-checkbox')).some(function (cb) {
+            return cb.checked;
+        });
+        if (!anyChecked) {
+            e.preventDefault();
+        }
+    });
+})();
+</script>
 {% endblock %}

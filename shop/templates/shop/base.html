@@ -456,8 +456,11 @@
             function getCartTarget() {
                 const floating = document.getElementById('floating-cart-btn');
                 if (floating) {
+                    const style = window.getComputedStyle(floating);
                     const rect = floating.getBoundingClientRect();
-                    if (rect.width > 0 && rect.height > 0) return floating;
+                    if (style.display !== 'none' && style.visibility !== 'hidden' && rect.width > 0 && rect.height > 0) {
+                        return floating;
+                    }
                 }
                 return document.getElementById('navbar-cart-link');
             }
@@ -628,6 +631,8 @@
         })();
     </script>
 
+    {% block floating_cart %}
+    {% if user.is_authenticated %}
     <a
         id="floating-cart-btn"
         href="{% url 'shop:cart_detail' %}"
@@ -641,6 +646,8 @@
             {% if cart_count %}{{ cart_count }}{% endif %}
         </span>
     </a>
+    {% endif %}
+    {% endblock %}
     
     {% block extra_js %}{% endblock %}
 </body>

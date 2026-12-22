@@ -535,8 +535,14 @@
                 if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
                 e.preventDefault();
 
+                if (link.dataset.adding === '1') return;
+                link.dataset.adding = '1';
+
                 const url = link.getAttribute('href');
-                if (!url) return;
+                if (!url) {
+                    delete link.dataset.adding;
+                    return;
+                }
 
                 const title = link.getAttribute('data-product-title') || 'Item';
                 const scope = link.closest('.js-product-card, .js-product-detail') || document;
@@ -599,6 +605,11 @@
                         window.setTimeout(function () {
                             window.location.href = url;
                         }, 450);
+                    })
+                    .finally(function () {
+                        window.setTimeout(function () {
+                            delete link.dataset.adding;
+                        }, 600);
                     });
             });
         })();
